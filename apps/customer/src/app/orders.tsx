@@ -21,11 +21,20 @@ const noCart = <Empty title="Kikapu chako kiko wazi" detail="Chagua chakula kwen
   action={<Link to="/" className={primary}>Angalia migahawa <ArrowRight size={17} /></Link>} />;
 
 export function Cart() {
-  const { cart, restaurant, subtotal, fee, changeItem, draft, setDraft, reorderNotices, clearReorderNotices } = useCustomer();
+  const { cart, restaurant, subtotal, fee, changeItem, draft, setDraft, reorderNotices, clearReorderNotices, unavailableCartItems, isVendorClosed } = useCustomer();
   const { itemOf } = useCatalog();
+  const blocked = isVendorClosed || unavailableCartItems.length > 0;
   return <div className="space-y-4">
     <Title title="Kikapu" description={restaurant?.name ?? 'Bidhaa ulizochagua zitaonekana hapa.'} />
     {!cart.length ? noCart : <>
+      {isVendorClosed && <div role="alert" className="flex items-start gap-2 rounded-2xl border border-error/30 bg-error/5 p-3.5 text-sm text-text">
+        <AlertTriangle size={18} className="mt-0.5 shrink-0 text-error" aria-hidden="true" />
+        <p className="min-w-0 flex-1 break-words font-semibold">{restaurant?.name} imefungwa kwa sasa. Chagua mgahawa ulio wazi au jaribu tena baadaye.</p>
+      </div>}
+      {unavailableCartItems.length > 0 && <div role="alert" className="flex items-start gap-2 rounded-2xl border border-error/30 bg-error/5 p-3.5 text-sm text-text">
+        <AlertTriangle size={18} className="mt-0.5 shrink-0 text-error" aria-hidden="true" />
+        <p className="min-w-0 flex-1 break-words font-semibold">Baadhi ya bidhaa kwenye kikapu hazipatikani kwa sasa ({unavailableCartItems.map(i => i.name).join(', ')}). Ziondoe ili kuendelea.</p>
+      </div>}
       {reorderNotices.length > 0 && <div role="status" className="rounded-2xl border border-brand-primary/30 bg-brand-primary/5 p-3.5 text-sm text-text">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 flex-1 items-start gap-2">
@@ -48,19 +57,26 @@ export function Cart() {
           return item && <div key={line.itemId} className="flex items-center justify-between gap-2 py-3 first:pt-0 last:pb-0">
             <div className="min-w-0 flex-1 space-y-0.5">
               <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                <h2 className="break-words font-bold">{item.name}</h2>
-                {item.discount > 0 && <span className="shrink-0 whitespace-nowrap rounded-md bg-brand-primary px-1.5 py-0.5 text-[11px] font-extrabold text-surface">-{item.discount}%</span>}
+                <h2 className={`break-words font-bold ${item.unavailable ? 'text-muted line-through' : ''}`}>{item.name}</h2>
+                {item.unavailable && <span className="shrink-0 whitespace-nowrap rounded-md bg-error/10 px-1.5 py-0.5 text-[11px] font-bold text-error">Haipatikani</span>}
+                {!item.unavailable && item.discount > 0 && <span className="shrink-0 whitespace-nowrap rounded-md bg-brand-primary px-1.5 py-0.5 text-[11px] font-extrabold text-surface">-{item.discount}%</span>}
               </div>
               <p className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-sm">
-                <span className={`whitespace-nowrap font-bold tabular-nums ${item.discount > 0 ? 'text-brand-primary' : 'text-muted'}`}>{tzs(priceOf(item) * line.qty)}</span>
-                {item.discount > 0 && <s className="whitespace-nowrap text-xs font-medium tabular-nums text-muted">{tzs(item.price * line.qty)}</s>}
+                <span className={`whitespace-nowrap font-bold tabular-nums ${item.unavailable ? 'text-muted' : item.discount > 0 ? 'text-brand-primary' : 'text-muted'}`}>{tzs(priceOf(item) * line.qty)}</span>
+                {!item.unavailable && item.discount > 0 && <s className="whitespace-nowrap text-xs font-medium tabular-nums text-muted">{tzs(item.price * line.qty)}</s>}
               </p>
             </div>
-            <div className="flex shrink-0 items-center rounded-full border border-border">
-              <button onClick={() => changeItem(item.id, -1)} className="grid size-11 place-items-center rounded-full" aria-label={`Punguza ${item.name}`}><Minus size={17} /></button>
-              <span className="min-w-6 text-center text-sm font-bold tabular-nums">{line.qty}</span>
-              <button onClick={() => changeItem(item.id, 1)} disabled={line.qty >= 99} className="grid size-11 place-items-center rounded-full disabled:cursor-not-allowed disabled:text-muted" aria-label={`Ongeza ${item.name}`}><Plus size={17} /></button>
-            </div>
+            {item.unavailable ? (
+              <button type="button" onClick={() => changeItem(item.id, -line.qty)} className={`${secondary} shrink-0 border-error/40 text-error`}>
+                Ondoa
+              </button>
+            ) : (
+              <div className="flex shrink-0 items-center rounded-full border border-border">
+                <button onClick={() => changeItem(item.id, -1)} className="grid size-11 place-items-center rounded-full" aria-label={`Punguza ${item.name}`}><Minus size={17} /></button>
+                <span className="min-w-6 text-center text-sm font-bold tabular-nums">{line.qty}</span>
+                <button onClick={() => changeItem(item.id, 1)} disabled={line.qty >= 99} className="grid size-11 place-items-center rounded-full disabled:cursor-not-allowed disabled:text-muted" aria-label={`Ongeza ${item.name}`}><Plus size={17} /></button>
+              </div>
+            )}
           </div>;
         })}
       </section>
@@ -68,22 +84,45 @@ export function Cart() {
         Maelekezo maalum <span className="font-normal text-muted">(si lazima)</span>
         <textarea className={field} rows={2} value={draft.notes} onChange={event => setDraft({ ...draft, notes: event.target.value })} placeholder="Mfano: usiweke pilipili" maxLength={200} />
       </label>
-      <div className={`${panel} space-y-4`}><Totals subtotal={subtotal} fee={fee} /><Link to="/kikapu/malipo" className={`${primary} min-h-12 w-full text-base`}>Endelea na oda <ArrowRight size={17} /></Link></div>
+      <div className={`${panel} space-y-4`}>
+        <Totals subtotal={subtotal} fee={fee} />
+        {blocked ? (
+          <>
+            <p className="text-xs font-semibold text-error">
+              {isVendorClosed ? 'Huwezi kuendelea kwa sababu mgahawa umefungwa kwa sasa.' : 'Ondoa bidhaa zisizopatikana ili kuendelea na oda.'}
+            </p>
+            <button type="button" disabled className={`${primary} min-h-12 w-full text-base opacity-60`}>
+              Endelea na oda <ArrowRight size={17} />
+            </button>
+          </>
+        ) : (
+          <Link to="/kikapu/malipo" className={`${primary} min-h-12 w-full text-base`}>Endelea na oda <ArrowRight size={17} /></Link>
+        )}
+      </div>
     </>}
   </div>;
 }
 
 export function Checkout() {
-  const { cart, count, restaurant, campus, subtotal, fee, draft, setDraft, placeOrder, user, authLoading } = useCustomer();
+  const { cart, count, restaurant, campus, subtotal, fee, draft, setDraft, placeOrder, user, authLoading, unavailableCartItems, isVendorClosed } = useCustomer();
   const navigate = useNavigate();
   const [landmarkError, setLandmarkError] = useState('');
   const [submitError, setSubmitError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
+  const blocked = isVendorClosed || unavailableCartItems.length > 0;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submittingRef.current) return;
+    if (isVendorClosed) {
+      setSubmitError(`${restaurant?.name ?? 'Mgahawa'} imefungwa kwa sasa. Chagua mgahawa ulio wazi.`);
+      return;
+    }
+    if (unavailableCartItems.length > 0) {
+      setSubmitError(`Baadhi ya bidhaa hazipatikani tena (${unavailableCartItems.map(i => i.name).join(', ')}). Rudi kwenye kikapu uziondoe.`);
+      return;
+    }
     const landmark = draft.landmark.trim();
     if (!landmark) {
       setLandmarkError('Weka alama ya mahali pa kufikishia.');
@@ -115,6 +154,19 @@ export function Checkout() {
   return <div className="space-y-4">
     <Back to="/kikapu" label="Kikapu" /><Title title="Malipo" description="Kamilisha oda yako kwa hatua tatu fupi." />
     {!cart.length ? noCart : <form onSubmit={submit} noValidate className="space-y-3">
+      {blocked && (
+        <div role="alert" className="flex flex-col gap-2 rounded-2xl border border-error/30 bg-error/5 p-3.5 text-sm text-text">
+          <div className="flex items-start gap-2">
+            <AlertTriangle size={18} className="mt-0.5 shrink-0 text-error" aria-hidden="true" />
+            <p className="min-w-0 flex-1 break-words font-semibold">
+              {isVendorClosed
+                ? `${restaurant?.name ?? 'Mgahawa'} imefungwa kwa sasa. Chagua mgahawa ulio wazi ili kuweka oda.`
+                : `Baadhi ya bidhaa hazipatikani kwa sasa (${unavailableCartItems.map(i => i.name).join(', ')}).`}
+            </p>
+          </div>
+          <Link to="/kikapu" className={`${secondary} w-full`}>Rudi kwenye kikapu</Link>
+        </div>
+      )}
       <section className={`${panel} space-y-3`} aria-labelledby="checkout-address-heading">
         <div className="flex items-center justify-between gap-2">
           <h2 id="checkout-address-heading" className="text-base font-extrabold">Anwani</h2>
@@ -173,7 +225,7 @@ export function Checkout() {
         </div>
         <Totals subtotal={subtotal} fee={fee} />
         {submitError && <ErrorMessage text={submitError} />}
-        <button type="submit" aria-busy={submitting} className={`${primary} min-h-12 w-full text-base disabled:opacity-60`} disabled={authLoading || submitting}>
+        <button type="submit" aria-busy={submitting} className={`${primary} min-h-12 w-full text-base disabled:opacity-60`} disabled={authLoading || submitting || blocked}>
           {submitting ? <><Loader2 size={18} className="animate-spin" aria-hidden="true" />Inatuma oda…</> : <><Lock size={17} aria-hidden="true" />Weka Oda</>}
         </button>
       </section>

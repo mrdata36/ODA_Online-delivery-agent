@@ -181,6 +181,12 @@ export function RestaurantPage() {
           <span className="inline-flex items-center gap-1.5"><Clock3 size={16} />{restaurant.isOpen ? 'Wazi' : 'Imefungwa'}</span>
           <span className="inline-flex items-center gap-1.5"><Bike size={16} />{tzs(restaurant.fee)}</span>
         </div>
+        {!restaurant.isOpen && (
+          <p role="alert" className="flex items-start gap-2 rounded-xl border border-error/30 bg-error/5 px-3 py-2 text-xs font-semibold text-text">
+            <AlertTriangle size={16} className="mt-0.5 shrink-0 text-error" aria-hidden="true" />
+            <span>Mgahawa huu umefungwa kwa sasa. Unaweza kutazama menyu lakini oda zitawekwa ukifunguliwa.</span>
+          </p>
+        )}
       </div>
     </section>
     <section className="space-y-3" aria-label="Menyu">

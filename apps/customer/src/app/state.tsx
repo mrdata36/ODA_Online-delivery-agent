@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api, ApiError, clearAuth, getToken, type CustomerOrder, type OrderStatus, type User } from '../lib/api';
-import { campuses, priceOf, type CampusId, type CartLine, type PaymentMethod } from '../lib/constants';
+import { campuses, priceOf, type CampusId, type CartLine, type Item, type PaymentMethod } from '../lib/constants';
 import { useCatalog } from './catalog';
 
 function readSession<T>(key: string, fallback: T): T {
@@ -14,6 +14,37 @@ function readLocal<T>(key: string, fallback: T): T {
     const raw = localStorage.getItem(key);
     return raw ? JSON.parse(raw) as T : fallback;
   } catch { return fallback; }
+}
+const cartStorageKey = 'oda-cart';
+function normalizeCart(raw: unknown): CartLine[] {
+  if (!Array.isArray(raw)) return [];
+  const valid: CartLine[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') continue;
+    const itemId = (entry as { itemId?: unknown }).itemId;
+    const qty = (entry as { qty?: unknown }).qty;
+    if (typeof itemId === 'string' && itemId.trim() && typeof qty === 'number' && Number.isFinite(qty)) {
+      const clamped = Math.min(99, Math.max(1, Math.floor(qty)));
+      const existing = valid.find(line => line.itemId === itemId);
+      if (existing) existing.qty = Math.min(99, existing.qty + clamped);
+      else valid.push({ itemId, qty: clamped });
+    }
+  }
+  return valid;
+}
+function readCart(): CartLine[] {
+  try {
+    const localRaw = localStorage.getItem(cartStorageKey);
+    if (localRaw !== null) return normalizeCart(JSON.parse(localRaw));
+    const legacyRaw = sessionStorage.getItem(cartStorageKey);
+    if (legacyRaw !== null) {
+      const migrated = normalizeCart(JSON.parse(legacyRaw));
+      localStorage.setItem(cartStorageKey, JSON.stringify(migrated));
+      sessionStorage.removeItem(cartStorageKey);
+      return migrated;
+    }
+  } catch { /* storage unavailable */ }
+  return [];
 }
 export type GeoStatus = 'idle' | 'loading' | 'granted' | 'denied' | 'unsupported';
 export type Permissions = { location: boolean; whatsapp: boolean };
@@ -49,7 +80,7 @@ type Draft = { landmark: string; notes: string; method: PaymentMethod };
 function useCustomerState() {
   const { itemOf, restaurantOf, items, status: catalogStatus } = useCatalog();
   const [campusId, setCampusId] = useState<CampusId>(() => readSession('oda-campus', 'atc'));
-  const [cart, setCart] = useState<CartLine[]>(() => readSession('oda-cart', []));
+  const [cart, setCart] = useState<CartLine[]>(readCart);
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [ordersError, setOrdersError] = useState('');
@@ -78,13 +109,25 @@ function useCustomerState() {
   const subtotal = cart.reduce((sum, line) => { const item = itemOf(line.itemId); return sum + (item ? priceOf(item) : 0) * line.qty; }, 0);
   const fee = restaurant ? restaurant.fee : 0;
   const count = cart.reduce((quantity, line) => quantity + line.qty, 0);
+  const unavailableCartItems = cart
+    .map(line => itemOf(line.itemId))
+    .filter((item): item is Item => Boolean(item && item.unavailable));
+  const isVendorClosed = Boolean(restaurant && !restaurant.isOpen);
 
   useEffect(() => { sessionStorage.setItem('oda-campus', JSON.stringify(campusId)); }, [campusId]);
   useEffect(() => { try { localStorage.setItem('oda-favorites', JSON.stringify(favorites)); } catch { /* storage unavailable */ } }, [favorites]);
-  useEffect(() => { sessionStorage.setItem('oda-cart', JSON.stringify(cart)); }, [cart]);
+  useEffect(() => { try { localStorage.setItem(cartStorageKey, JSON.stringify(cart)); } catch { /* storage unavailable */ } }, [cart]);
   useEffect(() => {
     if (catalogStatus !== 'ready') return;
-    setCart(previous => previous.some(line => !items.some(item => item.id === line.itemId)) ? previous.filter(line => items.some(item => item.id === line.itemId)) : previous);
+    setCart(previous => {
+      const hasMissing = previous.some(line => !items.some(item => item.id === line.itemId));
+      if (!hasMissing) return previous;
+      setReorderNotices(notices => {
+        const msg = 'Baadhi ya bidhaa kwenye kikapu hazipatikani tena na zimeondolewa.';
+        return notices.includes(msg) ? notices : [...notices, msg];
+      });
+      return previous.filter(line => items.some(item => item.id === line.itemId));
+    });
   }, [catalogStatus, items]);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 5000);
@@ -248,7 +291,19 @@ function useCustomerState() {
   }
 
   function acceptUser(profile: User) { setAuthError(''); setAuthLoading(false); setUser(profile); }
-  function logout() { clearAuth(); setAuthError(''); setAuthLoading(false); setOrders([]); setUser(null); setAuthVersion(v => v + 1); }
+  function logout() {
+    clearAuth();
+    setCart([]);
+    setReorderNotices([]);
+    setDraft({ landmark: '', notes: '', method: paymentPref });
+    try { localStorage.removeItem(cartStorageKey); } catch { /* storage unavailable */ }
+    try { sessionStorage.removeItem(cartStorageKey); } catch { /* storage unavailable */ }
+    setAuthError('');
+    setAuthLoading(false);
+    setOrders([]);
+    setUser(null);
+    setAuthVersion(v => v + 1);
+  }
   function retryAuth() { setAuthError(''); if (getToken()) { setAuthLoading(true); setAuthVersion(v => v + 1); } }
   async function cancelOrder(refOrId: string) {
     const updated = await api.cancelOrder(refOrId);
@@ -269,6 +324,7 @@ function useCustomerState() {
     paymentPref, setPaymentPref, paymentDetails, savePaymentDetails, toast, showToast, permissions, setPermissions, pendingRef, setPendingRef,
     favorites, toggleFavorite, coords, geo, locate,
     campus, setCampusId, cart, count, restaurant, subtotal, fee, changeItem, draft, setDraft, placeOrder,
+    unavailableCartItems, isVendorClosed,
     reorderNotices, clearReorderNotices, reorderFromOrder,
     orders, ordersLoading, ordersError, refreshOrders, now, cancelOrder, active: orders.find(order => isOrderActive(order.status)),
     user, authError, authLoading, acceptUser, logout, retryAuth, cartFeedback,
