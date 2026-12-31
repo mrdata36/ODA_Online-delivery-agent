@@ -100,7 +100,7 @@ export function DeliveryView({
         <StatusPill status={hasActiveOrder ? 'KWENYE SAFARI' : isAvailable ? 'ONLINE' : 'OFFLINE'} />
       </button>
 
-      {error && <div role="alert" className="rounded-xl border border-error/40 bg-error/15 px-4 py-2.5 text-sm text-error">{error}</div>}
+      {error && <div role="alert" className="rounded-xl border border-error/40 bg-error/5 px-4 py-2.5 text-sm text-error">{error}</div>}
 
       {tab === 'delivery-earnings' || tab === 'delivery-overview' ? (
         <div className="space-y-5">
@@ -167,10 +167,10 @@ export function DeliveryView({
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
-                  <button type="button" onClick={() => notify('Simu iliyofichwa: inapiga kupitia mfumo wa ODA.')} className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-border bg-tint text-xs font-bold text-ink">
+                  <button type="button" onClick={() => notify('Simu iliyofichwa: inapiga kupitia mfumo wa ODA.')} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border bg-tint text-xs font-bold text-ink">
                     <Phone size={15} /> Piga (Masked)
                   </button>
-                  <button type="button" onClick={() => setMapOrder(order)} className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-border bg-tint text-xs font-bold text-ink">
+                  <button type="button" onClick={() => setMapOrder(order)} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border bg-tint text-xs font-bold text-ink">
                     <MapPin size={15} /> Fungua Ramani
                   </button>
                 </div>
@@ -227,7 +227,7 @@ export function DeliveryView({
                       <button
                         type="button"
                         onClick={() => setScanDeliveryId(order.id)}
-                        className="inline-flex min-h-8 items-center gap-1 rounded-full bg-tint px-3 text-[11px] font-bold text-brand-primary hover:bg-border/60"
+                        className="inline-flex min-h-11 items-center gap-1 rounded-full bg-tint px-3 text-[11px] font-bold text-brand-primary hover:bg-border/60"
                       >
                         <QrCode size={13} aria-hidden="true" /> Scan QR
                       </button>
@@ -249,7 +249,7 @@ export function DeliveryView({
                   <p className="flex items-center gap-1 text-[11px] font-bold uppercase text-muted"><AlertTriangle size={12} /> Ripoti ya Tatizo</p>
                   <div className="flex flex-wrap gap-1.5">
                     {['Mteja hapatikani', 'Anwani si sahihi', 'Kitu hakipo'].map(cat => (
-                      <button key={cat} type="button" onClick={() => void reportIssue(order.id, cat)} className="min-h-8 rounded-full border border-border bg-tint px-3 text-[11px] font-semibold text-muted hover:text-ink">{cat}</button>
+                      <button key={cat} type="button" onClick={() => void reportIssue(order.id, cat)} className="min-h-11 rounded-full border border-border bg-tint px-3 text-[11px] font-semibold text-muted hover:text-ink">{cat}</button>
                     ))}
                   </div>
                 </div>

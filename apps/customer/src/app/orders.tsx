@@ -46,7 +46,7 @@ export function Cart() {
               </ul>
             </div>
           </div>
-          <button type="button" onClick={clearReorderNotices} aria-label="Funga ilani" className="grid size-8 shrink-0 place-items-center rounded-full hover:bg-surface">
+          <button type="button" onClick={clearReorderNotices} aria-label="Funga ilani" className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-surface">
             <X size={16} />
           </button>
         </div>

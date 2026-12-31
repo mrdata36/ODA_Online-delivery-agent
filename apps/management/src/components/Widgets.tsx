@@ -38,7 +38,7 @@ export function EmptyStatePanel({
         <button
           type="button"
           onClick={onAction}
-          className="mt-1 inline-flex min-h-9 items-center justify-center rounded-full bg-brand-primary px-4 text-xs font-bold text-surface transition-colors hover:bg-brand-green"
+          className="mt-1 inline-flex min-h-11 items-center justify-center rounded-full bg-brand-primary px-4 text-xs font-bold text-surface transition-colors hover:bg-brand-green"
         >
           {actionLabel}
         </button>
@@ -90,7 +90,7 @@ export function PaginationControls({
           type="button"
           disabled={safePage <= 1}
           onClick={() => onPageChange(safePage - 1)}
-          className="min-h-9 rounded-full border border-border bg-surface px-3.5 font-bold text-text-secondary hover:bg-tint disabled:opacity-40"
+          className="min-h-11 rounded-full border border-border bg-surface px-4 font-bold text-text-secondary hover:bg-tint disabled:opacity-40"
         >
           Nyuma
         </button>
@@ -101,7 +101,7 @@ export function PaginationControls({
           type="button"
           disabled={safePage >= totalPages}
           onClick={() => onPageChange(safePage + 1)}
-          className="min-h-9 rounded-full border border-border bg-surface px-3.5 font-bold text-text-secondary hover:bg-tint disabled:opacity-40"
+          className="min-h-11 rounded-full border border-border bg-surface px-4 font-bold text-text-secondary hover:bg-tint disabled:opacity-40"
         >
           Mbele
         </button>

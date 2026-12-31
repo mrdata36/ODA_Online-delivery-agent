@@ -215,7 +215,7 @@ export function PinPadScreen({
             type="button"
             onClick={onClose}
             aria-label="Rudi"
-            className="grid size-10 -ml-2 place-items-center rounded-full text-brand-primary hover:bg-tint"
+            className="grid size-11 -ml-2 place-items-center rounded-full text-brand-primary hover:bg-tint"
           >
             <ArrowLeft size={22} aria-hidden="true" />
           </button>

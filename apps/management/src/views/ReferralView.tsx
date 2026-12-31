@@ -102,7 +102,7 @@ export function ReferralView({
 
   return (
     <div className="space-y-5">
-      {error && <div role="alert" className="rounded-xl border border-error/40 bg-error/15 px-4 py-2.5 text-sm text-error">{error}</div>}
+      {error && <div role="alert" className="rounded-xl border border-error/40 bg-error/5 px-4 py-2.5 text-sm text-error">{error}</div>}
       {profile && !profile.isApproved && (
         <div className="rounded-2xl border border-brand-gold/40 bg-brand-gold/20 px-4 py-3 text-sm font-semibold text-text">
           Ombi lako linasubiri idhini ya Admin. Msimbo <strong>{profile.code}</strong> haujaamilishwa bado.
@@ -188,10 +188,10 @@ export function ReferralView({
             <div className="flex flex-wrap gap-2">
               <div className="flex items-center gap-2 rounded-xl border border-border bg-app-bg px-3">
                 <Search size={15} className="text-muted" />
-                <input value={search} onChange={e => { setSearch(e.target.value); setRefPage(1); }} placeholder="Tafuta jina..." className="min-h-9 bg-transparent text-xs text-ink focus:outline-none" />
+                <input value={search} onChange={e => { setSearch(e.target.value); setRefPage(1); }} placeholder="Tafuta jina..." className="min-h-11 bg-transparent text-xs text-ink focus:outline-none" />
               </div>
               {(['ALL', 'PENDING', 'ACTIVE', 'CONVERTED'] as const).map(f => (
-                <button key={f} type="button" onClick={() => { setFilter(f); setRefPage(1); }} className={`min-h-9 rounded-full px-3 text-xs font-bold ${filter === f ? 'bg-brand-orange text-surface' : 'border border-border text-muted'}`}>
+                <button key={f} type="button" onClick={() => { setFilter(f); setRefPage(1); }} className={`min-h-11 rounded-full px-3 text-xs font-bold ${filter === f ? 'bg-brand-orange text-surface' : 'border border-border text-muted'}`}>
                   {f}
                 </button>
               ))}
@@ -257,7 +257,7 @@ export function ReferralView({
               <input type="number" min={1} max={stats.availableTzs || 1} required value={amount} onChange={e => setAmount(e.target.value)} placeholder="Kiasi (TZS)" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-ink" />
               <div className="flex flex-wrap gap-2">
                 {['M-Pesa', 'Airtel Money', 'Mixx by Yas'].map(n => (
-                  <button key={n} type="button" onClick={() => setNetwork(n)} className={`min-h-9 rounded-full px-3 text-xs font-bold ${network === n ? 'bg-brand-green text-surface' : 'border border-border text-muted'}`}>{n}</button>
+                  <button key={n} type="button" onClick={() => setNetwork(n)} className={`min-h-11 rounded-full px-3 text-xs font-bold ${network === n ? 'bg-brand-green text-surface' : 'border border-border text-muted'}`}>{n}</button>
                 ))}
               </div>
               <input type="tel" required value={phone} onChange={e => setPhone(e.target.value)} placeholder="+255707085680" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-ink" />

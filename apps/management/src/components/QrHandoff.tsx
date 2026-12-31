@@ -168,7 +168,7 @@ export function QrScannerModal({
             <QrCode size={18} className="text-brand-primary" aria-hidden="true" />
             <h2 id={titleId} className="font-display text-base font-extrabold text-text">{title}</h2>
           </div>
-          <button type="button" onClick={onClose} aria-label="Funga scanner" className="grid size-9 place-items-center rounded-full border border-border bg-app-bg text-text">
+          <button type="button" onClick={onClose} aria-label="Funga scanner" className="grid size-11 place-items-center rounded-full border border-border bg-app-bg text-text">
             <X size={16} aria-hidden="true" />
           </button>
         </div>

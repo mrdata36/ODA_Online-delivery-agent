@@ -294,14 +294,14 @@ export function VendorView({
 
       <div className="flex flex-wrap items-center justify-end gap-2">
         {newAlert && (
-          <button type="button" onClick={() => setNewAlert(false)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-brand-accent px-3 text-xs font-black text-surface">
+          <button type="button" onClick={() => setNewAlert(false)} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-brand-accent px-3 text-xs font-black text-surface">
             <BellRing size={14} aria-hidden="true" /> Oda mpya!
           </button>
         )}
         <button
           type="button"
           onClick={sound.active ? sound.toggleSound : sound.enableSound}
-          className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-bold ${
+          className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-xs font-bold ${
             sound.active
               ? 'border-border bg-surface text-brand-primary hover:bg-tint'
               : 'border-brand-primary/30 bg-tint text-brand-primary hover:bg-brand-primary hover:text-surface'
@@ -310,13 +310,13 @@ export function VendorView({
           {sound.active ? <><Volume2 size={14} aria-hidden="true" /> Zima sauti</> : <><VolumeX size={14} aria-hidden="true" /> Washa sauti</>}
         </button>
         {pendingCount > 0 && (
-          <span role="status" className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-brand-accent/10 px-3 text-xs font-bold text-brand-accent">
+          <span role="status" className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-brand-accent/10 px-3 text-xs font-bold text-brand-accent">
             <BellRing size={14} aria-hidden="true" /> Oda {pendingCount} zinasubiri
           </span>
         )}
       </div>
 
-      {error && <div role="alert" className="rounded-xl border border-error/40 bg-error/15 px-4 py-2.5 text-sm text-error">{error}</div>}
+      {error && <div role="alert" className="rounded-xl border border-error/40 bg-error/5 px-4 py-2.5 text-sm text-error">{error}</div>}
 
       {isOverview && (
         <>
@@ -386,7 +386,7 @@ export function VendorView({
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-xs text-muted">
                       <span>Muda wa kuandaa</span>
-                      <select value={prepTimes[order.id] ?? 20} onChange={e => setPrepTimes(p => ({ ...p, [order.id]: Number(e.target.value) }))} className="min-h-9 rounded-lg border border-border bg-app-bg px-2 font-bold text-ink">
+                      <select value={prepTimes[order.id] ?? 20} onChange={e => setPrepTimes(p => ({ ...p, [order.id]: Number(e.target.value) }))} className="min-h-11 rounded-lg border border-border bg-app-bg px-2 font-bold text-ink">
                         {[10, 15, 20, 30, 45].map(m => <option key={m} value={m}>{m} dk</option>)}
                       </select>
                     </div>
@@ -410,7 +410,7 @@ export function VendorView({
                       <button
                         type="button"
                         onClick={() => setScanOrderId(order.id)}
-                        className="inline-flex min-h-8 items-center gap-1 rounded-full bg-tint px-3 text-[11px] font-bold text-brand-primary hover:bg-border/60"
+                        className="inline-flex min-h-11 items-center gap-1 rounded-full bg-tint px-3 text-[11px] font-bold text-brand-primary hover:bg-border/60"
                       >
                         <QrCode size={13} aria-hidden="true" /> Scan QR
                       </button>
@@ -505,7 +505,7 @@ export function VendorView({
                       type="button"
                       disabled={uploadingNewImage}
                       onClick={() => addFileRef.current?.click()}
-                      className="min-h-9 rounded-full border border-border bg-surface px-3.5 text-xs font-bold text-brand-primary hover:bg-tint disabled:opacity-50"
+                      className="min-h-11 rounded-full border border-border bg-surface px-3.5 text-xs font-bold text-brand-primary hover:bg-tint disabled:opacity-50"
                     >
                       {uploadingNewImage ? 'Inapakia…' : newImage ? 'Badili picha' : 'Chagua faili'}
                     </button>
@@ -521,7 +521,7 @@ export function VendorView({
                           setNewImageError('');
                           if (addFileRef.current) addFileRef.current.value = '';
                         }}
-                        className="min-h-9 rounded-full border border-error/40 bg-surface px-3.5 text-xs font-bold text-error hover:bg-error/10"
+                        className="min-h-11 rounded-full border border-error/40 bg-surface px-3.5 text-xs font-bold text-error hover:bg-error/10"
                       >
                         Ondoa picha
                       </button>
@@ -580,10 +580,10 @@ export function VendorView({
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1.5">
-                      <button type="button" onClick={() => void act(() => api.vendorUpdateMenuItem(item.id, { isAvailable: !item.isAvailable }), `${item.name} imesasishwa.`)} className={`min-h-8 rounded-full px-3 text-xs font-bold ${item.isAvailable ? 'bg-brand-green text-surface' : 'border border-border text-muted'}`}>
+                      <button type="button" onClick={() => void act(() => api.vendorUpdateMenuItem(item.id, { isAvailable: !item.isAvailable }), `${item.name} imesasishwa.`)} className={`min-h-11 rounded-full px-3 text-xs font-bold ${item.isAvailable ? 'bg-brand-green text-surface' : 'border border-border text-muted'}`}>
                         {item.isAvailable ? 'Wazi' : 'Imeisha'}
                       </button>
-                      <button type="button" aria-label={`Futa ${item.name}`} onClick={() => setConfirmAction({ kind: 'delete-item', id: item.id, label: item.name })} className="grid size-8 place-items-center rounded-full border border-error/30 text-error">
+                      <button type="button" aria-label={`Futa ${item.name}`} onClick={() => setConfirmAction({ kind: 'delete-item', id: item.id, label: item.name })} className="grid size-11 place-items-center rounded-full border border-error/30 text-error">
                         <Trash2 size={14} />
                       </button>
                     </div>
@@ -601,7 +601,7 @@ export function VendorView({
                       aria-label={`Bei ya ${item.name}`}
                       value={priceEdits[item.id] ?? String(item.priceTzs)}
                       onChange={e => setPriceEdits(p => ({ ...p, [item.id]: e.target.value }))}
-                      className="min-h-9 min-w-0 rounded-xl border border-border bg-app-bg px-2.5 text-xs font-bold text-ink"
+                      className="min-h-11 min-w-0 rounded-xl border border-border bg-app-bg px-2.5 text-xs font-bold text-ink"
                     />
                     <input
                       type="number"
@@ -611,7 +611,7 @@ export function VendorView({
                       placeholder="%"
                       value={discountEdits[item.id] ?? String(disc)}
                       onChange={e => setDiscountEdits(p => ({ ...p, [item.id]: e.target.value }))}
-                      className="min-h-9 min-w-0 rounded-xl border border-border bg-app-bg px-2.5 text-xs font-bold text-ink"
+                      className="min-h-11 min-w-0 rounded-xl border border-border bg-app-bg px-2.5 text-xs font-bold text-ink"
                     />
                     <button
                       type="button"
@@ -619,7 +619,7 @@ export function VendorView({
                         priceTzs: Number(priceEdits[item.id] ?? item.priceTzs),
                         discountPercent: Math.min(90, Math.max(0, Number(discountEdits[item.id] ?? disc))),
                       }), `${item.name} imesasishwa.`)}
-                      className="min-h-9 rounded-xl bg-brand-primary px-3 text-xs font-bold text-surface"
+                      className="min-h-11 rounded-xl bg-brand-primary px-3 text-xs font-bold text-surface"
                     >
                       Hifadhi
                     </button>
@@ -654,7 +654,7 @@ export function VendorView({
               <button
                 type="button"
                 onClick={() => exportCsv('oda-vendor-report.csv', ['Siku', 'Oda', 'Mapato_TZS'], (summary?.series ?? []).map(s => [s.label, s.orders, s.revenue]))}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-tint px-3 text-xs font-bold text-brand-primary"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-tint px-3 text-xs font-bold text-brand-primary"
               >
                 <Download size={14} /> Hamisha CSV
               </button>

@@ -248,7 +248,7 @@ export function AdminView({
                     key={val}
                     type="button"
                     onClick={() => setRange(val)}
-                    className={`min-h-8 rounded-full px-3 text-xs font-bold ${range === val ? 'bg-brand-primary text-surface' : 'text-text-secondary hover:text-brand-primary'}`}
+                    className={`min-h-11 rounded-full px-3 text-xs font-bold ${range === val ? 'bg-brand-primary text-surface' : 'text-text-secondary hover:text-brand-primary'}`}
                   >
                     {label}
                   </button>
@@ -258,7 +258,7 @@ export function AdminView({
                 aria-label="Chuja eneo"
                 value={zoneFilter}
                 onChange={e => setZoneFilter(e.target.value)}
-                className="min-h-9 rounded-full border border-border bg-surface px-3 text-xs font-bold text-text"
+                className="min-h-11 rounded-full border border-border bg-surface px-3 text-xs font-bold text-text"
               >
                 <option value="">Kampasi/Maeneo yote</option>
                 {zones.map(z => <option key={z.id} value={z.id}>{z.name}</option>)}
@@ -290,7 +290,7 @@ export function AdminView({
                 emptyActionLabel={onNavigate ? 'Fungua Oda' : undefined}
                 onEmptyAction={onNavigate ? () => onNavigate('orders') : undefined}
                 right={
-                  <button type="button" onClick={exportPlatformCsv} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-tint px-3 text-xs font-bold text-brand-primary">
+                  <button type="button" onClick={exportPlatformCsv} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-tint px-3 text-xs font-bold text-brand-primary">
                     <Download size={14} /> CSV
                   </button>
                 }
@@ -327,7 +327,7 @@ export function AdminView({
           <div className="rounded-2xl border border-border bg-surface p-5 shadow-card">
             <div className="mb-3 flex items-center justify-between gap-2">
               <h3 className="text-base font-bold text-text">Migahawa Bora (Top Vendors)</h3>
-              <button type="button" onClick={exportVendorsCsv} className="inline-flex min-h-8 items-center gap-1 rounded-full border border-border bg-tint px-3 text-xs font-bold text-brand-primary">
+              <button type="button" onClick={exportVendorsCsv} className="inline-flex min-h-11 items-center gap-1 rounded-full border border-border bg-tint px-3 text-xs font-bold text-brand-primary">
                 <Download size={13} /> CSV
               </button>
             </div>
@@ -369,7 +369,7 @@ export function AdminView({
                   key={val}
                   type="button"
                   onClick={() => { setOrderFilter(val); setOrderPage(1); }}
-                  className={`min-h-9 rounded-full px-4 text-xs font-bold ${orderFilter === val ? 'bg-brand-primary text-surface' : 'border border-border bg-surface text-text-secondary hover:bg-tint'}`}
+                  className={`min-h-11 rounded-full px-4 text-xs font-bold ${orderFilter === val ? 'bg-brand-primary text-surface' : 'border border-border bg-surface text-text-secondary hover:bg-tint'}`}
                 >
                   {label}
                 </button>
@@ -384,7 +384,7 @@ export function AdminView({
                   onChange={e => { setOrderSearch(e.target.value); setOrderPage(1); }}
                   placeholder="Tafuta oda, mteja, vendor…"
                   aria-label="Tafuta oda"
-                  className="min-h-9 w-48 bg-transparent text-xs text-text placeholder:text-text-muted focus:outline-none"
+                  className="min-h-11 w-48 bg-transparent text-xs text-text placeholder:text-text-muted focus:outline-none"
                 />
               </div>
               <span className="text-xs font-semibold text-text-muted">{visibleOrders.length} oda · {activeDeliveryAgents.length} Delivery Agents</span>
@@ -421,7 +421,7 @@ export function AdminView({
                         aria-label={`Mpe agent oda ${order.orderRef}`}
                         value={selectedAgent}
                         onChange={e => setAssignPick(prev => ({ ...prev, [order.id]: e.target.value }))}
-                        className="min-h-9 rounded-full border border-border bg-app-bg px-3 text-xs font-semibold text-text"
+                        className="min-h-11 rounded-full border border-border bg-app-bg px-3 text-xs font-semibold text-text"
                       >
                         <option value="">Mpe agent oda…</option>
                         {activeDeliveryAgents.map(a => {
@@ -437,7 +437,7 @@ export function AdminView({
                         type="button"
                         disabled={!selectedAgent}
                         onClick={() => void act(() => api.assignOrder(order.id, selectedAgent), `${order.orderRef} imepangiwa agent.`)}
-                        className="min-h-9 rounded-full bg-brand-primary px-3.5 text-xs font-bold text-surface disabled:opacity-40"
+                        className="min-h-11 rounded-full bg-brand-primary px-3.5 text-xs font-bold text-surface disabled:opacity-40"
                       >
                         Panga
                       </button>
@@ -451,7 +451,7 @@ export function AdminView({
                       key={next}
                       type="button"
                       onClick={() => void act(() => api.updateOrderStatus(order.id, next as OrderStatus), `${order.orderRef} → ${next}`)}
-                      className={`min-h-8 rounded-full px-3 text-xs font-bold ${next === 'DELIVERED' ? 'bg-brand-green text-surface' : 'bg-brand-accent text-surface'}`}
+                      className={`min-h-11 rounded-full px-3 text-xs font-bold ${next === 'DELIVERED' ? 'bg-brand-green text-surface' : 'bg-brand-accent text-surface'}`}
                     >
                       Tatua → {next}
                     </button>
@@ -460,7 +460,7 @@ export function AdminView({
                     <button
                       type="button"
                       onClick={() => setConfirmAction({ kind: 'cancel-order', id: order.id, label: order.orderRef })}
-                      className="min-h-8 rounded-full border border-error/40 px-3 text-xs font-bold text-error hover:bg-error/10"
+                      className="min-h-11 rounded-full border border-error/40 px-3 text-xs font-bold text-error hover:bg-error/10"
                     >
                       Ghairi
                     </button>
@@ -489,7 +489,7 @@ export function AdminView({
                   key={r}
                   type="button"
                   onClick={() => { setUserRoleTab(r); setUserPage(1); }}
-                  className={`min-h-9 rounded-full px-4 text-xs font-bold ${userRoleTab === r ? 'bg-brand-primary text-surface' : 'border border-border bg-surface text-text-secondary hover:bg-tint'}`}
+                  className={`min-h-11 rounded-full px-4 text-xs font-bold ${userRoleTab === r ? 'bg-brand-primary text-surface' : 'border border-border bg-surface text-text-secondary hover:bg-tint'}`}
                 >
                   {label}
                 </button>
@@ -504,14 +504,14 @@ export function AdminView({
                   onChange={e => { setUserSearch(e.target.value); setUserPage(1); }}
                   placeholder="Tafuta jina, simu, code…"
                   aria-label="Tafuta watumiaji"
-                  className="min-h-9 w-44 bg-transparent text-xs text-text placeholder:text-text-muted focus:outline-none"
+                  className="min-h-11 w-44 bg-transparent text-xs text-text placeholder:text-text-muted focus:outline-none"
                 />
               </div>
               <select
                 aria-label="Chuja hali ya mtumiaji"
                 value={userStatusFilter}
                 onChange={e => { setUserStatusFilter(e.target.value as 'ALL' | 'ACTIVE' | 'SUSPENDED'); setUserPage(1); }}
-                className="min-h-9 rounded-full border border-border bg-surface px-3 text-xs font-bold text-text"
+                className="min-h-11 rounded-full border border-border bg-surface px-3 text-xs font-bold text-text"
               >
                 <option value="ALL">Hali zote</option>
                 <option value="ACTIVE">Hai (Active)</option>
@@ -547,14 +547,14 @@ export function AdminView({
                           aria-label={`Eneo la ${vendor.name}`}
                           value={vendor.zoneId}
                           onChange={e => void act(() => api.updateVendor(vendor.id, { zoneId: e.target.value }), `${vendor.name} imehamishiwa eneo jipya.`)}
-                          className="min-h-8 rounded-lg border border-border bg-app-bg px-2 text-xs text-text"
+                          className="min-h-11 rounded-lg border border-border bg-app-bg px-2 text-xs text-text"
                         >
                           {zones.map(z => <option key={z.id} value={z.id}>{z.name}</option>)}
                         </select>
                         <button
                           type="button"
                           onClick={() => void act(() => api.updateVendor(vendor.id, { isOpen: !vendor.isOpen }), `${vendor.name}: ${vendor.isOpen ? 'Imefungwa' : 'Wazi'}`)}
-                          className="min-h-8 rounded-full border border-border bg-tint px-2.5 text-[11px] font-bold text-brand-primary"
+                          className="min-h-11 rounded-full border border-border bg-tint px-2.5 text-[11px] font-bold text-brand-primary"
                         >
                           {vendor.isOpen ? 'WAZI' : 'IMEFUNGWA'}
                         </button>
@@ -572,7 +572,7 @@ export function AdminView({
                       <button
                         type="button"
                         onClick={() => void act(() => api.setAgentApproval(refProf.id, !refProf.isApproved), `${refProf.code} imesasishwa.`)}
-                        className={`min-h-9 flex-1 rounded-full px-3 text-xs font-bold ${refProf.isApproved ? 'border border-border text-text-secondary' : 'bg-brand-green text-surface'}`}
+                        className={`min-h-11 flex-1 rounded-full px-3 text-xs font-bold ${refProf.isApproved ? 'border border-border text-text-secondary' : 'bg-brand-green text-surface'}`}
                       >
                         {refProf.isApproved ? 'Sitisha Code' : 'Idhinisha'}
                       </button>
@@ -580,7 +580,7 @@ export function AdminView({
                     <button
                       type="button"
                       onClick={() => void act(() => api.setUserStatus(u.id, !u.isActive), `${u.fullName} imesasishwa.`)}
-                      className={`min-h-9 flex-1 rounded-full px-3 text-xs font-bold ${u.isActive ? 'border border-error/40 text-error' : 'bg-brand-green text-surface'}`}
+                      className={`min-h-11 flex-1 rounded-full px-3 text-xs font-bold ${u.isActive ? 'border border-error/40 text-error' : 'bg-brand-green text-surface'}`}
                     >
                       {u.isActive ? 'Suspend' : 'Restore'}
                     </button>
@@ -619,14 +619,14 @@ export function AdminView({
                               aria-label={`Eneo la ${vendor.name}`}
                               value={vendor.zoneId}
                               onChange={e => void act(() => api.updateVendor(vendor.id, { zoneId: e.target.value }), `${vendor.name} imehamishiwa eneo jipya.`)}
-                              className="min-h-8 rounded-lg border border-border bg-app-bg px-2 text-xs text-text"
+                              className="min-h-11 rounded-lg border border-border bg-app-bg px-2 text-xs text-text"
                             >
                               {zones.map(z => <option key={z.id} value={z.id}>{z.name}</option>)}
                             </select>
                             <button
                               type="button"
                               onClick={() => void act(() => api.updateVendor(vendor.id, { isOpen: !vendor.isOpen }), `${vendor.name}: ${vendor.isOpen ? 'Imefungwa' : 'Wazi'}`)}
-                              className="min-h-8 rounded-full border border-border bg-tint px-2.5 text-[11px] font-bold text-brand-primary"
+                              className="min-h-11 rounded-full border border-border bg-tint px-2.5 text-[11px] font-bold text-brand-primary"
                             >
                               {vendor.isOpen ? 'WAZI' : 'IMEFUNGWA'}
                             </button>
@@ -646,7 +646,7 @@ export function AdminView({
                             <button
                               type="button"
                               onClick={() => void act(() => api.setAgentApproval(refProf.id, !refProf.isApproved), `${refProf.code} imesasishwa.`)}
-                              className={`min-h-8 rounded-full px-3 text-xs font-bold ${refProf.isApproved ? 'border border-border text-text-secondary' : 'bg-brand-green text-surface'}`}
+                              className={`min-h-11 rounded-full px-3 text-xs font-bold ${refProf.isApproved ? 'border border-border text-text-secondary' : 'bg-brand-green text-surface'}`}
                             >
                               {refProf.isApproved ? 'Sitisha Code' : 'Idhinisha'}
                             </button>
@@ -654,7 +654,7 @@ export function AdminView({
                           <button
                             type="button"
                             onClick={() => void act(() => api.setUserStatus(u.id, !u.isActive), `${u.fullName} imesasishwa.`)}
-                            className={`min-h-8 rounded-full px-3 text-xs font-bold ${u.isActive ? 'border border-error/40 text-error' : 'bg-brand-green text-surface'}`}
+                            className={`min-h-11 rounded-full px-3 text-xs font-bold ${u.isActive ? 'border border-error/40 text-error' : 'bg-brand-green text-surface'}`}
                           >
                             {u.isActive ? 'Suspend' : 'Restore'}
                           </button>
@@ -701,14 +701,14 @@ export function AdminView({
                 onChange={e => { setPaymentSearch(e.target.value); setPaymentPage(1); }}
                 placeholder="Tafuta oda, mteja, rejeleo…"
                 aria-label="Tafuta malipo"
-                className="min-h-9 w-48 bg-transparent text-xs text-text placeholder:text-text-muted focus:outline-none"
+                className="min-h-11 w-48 bg-transparent text-xs text-text placeholder:text-text-muted focus:outline-none"
               />
             </div>
             <select
               aria-label="Chuja hali ya malipo"
               value={paymentFilter}
               onChange={e => { setPaymentFilter(e.target.value as 'ALL' | 'UNPAID' | 'PENDING_CONFIRMATION' | 'PAID' | 'REFUNDED'); setPaymentPage(1); }}
-              className="min-h-9 rounded-full border border-border bg-surface px-3 text-xs font-bold text-text"
+              className="min-h-11 rounded-full border border-border bg-surface px-3 text-xs font-bold text-text"
             >
               <option value="ALL">Hali zote</option>
               <option value="UNPAID">UNPAID</option>
@@ -737,13 +737,13 @@ export function AdminView({
                   value={payRef[p.id] ?? p.paymentRef ?? ''}
                   onChange={e => setPayRef(prev => ({ ...prev, [p.id]: e.target.value }))}
                   placeholder="Rejeleo / M-Pesa ref"
-                  className="min-h-8 w-40 rounded-full border border-border bg-app-bg px-3 text-xs text-text"
+                  className="min-h-11 w-40 rounded-full border border-border bg-app-bg px-3 text-xs text-text"
                 />
                 {p.paymentStatus !== 'PAID' && (
                   <button
                     type="button"
                     onClick={() => void act(() => api.updatePayment(p.id, { paymentStatus: 'PAID', paymentRef: payRef[p.id] || p.paymentRef || undefined, codConfirmed: p.paymentMethod === 'CASH_ON_DELIVERY' ? true : p.codConfirmed }), `${p.orderRef}: Malipo yamethibitishwa.`)}
-                    className="min-h-8 rounded-full bg-brand-green px-3 text-xs font-bold text-surface"
+                    className="min-h-11 rounded-full bg-brand-green px-3 text-xs font-bold text-surface"
                   >
                     Thibitisha
                   </button>
@@ -752,7 +752,7 @@ export function AdminView({
                   <button
                     type="button"
                     onClick={() => void act(() => api.updatePayment(p.id, { paymentStatus: 'PENDING_CONFIRMATION', paymentRef: payRef[p.id] || undefined }), `${p.orderRef}: Inasubiri ulinganisho.`)}
-                    className="min-h-8 rounded-full bg-brand-gold px-3 text-xs font-bold text-text"
+                    className="min-h-11 rounded-full bg-brand-gold px-3 text-xs font-bold text-text"
                   >
                     Linganisha
                   </button>
@@ -761,7 +761,7 @@ export function AdminView({
                   <button
                     type="button"
                     onClick={() => void act(() => api.updatePayment(p.id, { paymentStatus: 'REFUNDED', paymentRef: payRef[p.id] || p.paymentRef || undefined }), `${p.orderRef}: Imerudishwa (Refund).`)}
-                    className="min-h-8 rounded-full border border-error/40 px-3 text-xs font-bold text-error"
+                    className="min-h-11 rounded-full border border-error/40 px-3 text-xs font-bold text-error"
                   >
                     Refund
                   </button>
@@ -788,7 +788,7 @@ export function AdminView({
             <KpiCard label="PAID" value={tzs(agentsData?.summary.totalPaidTzs ?? 0)} icon={<CheckCircle2 size={20} />} accent="teal" />
             <div className="flex flex-col justify-between rounded-2xl border border-border bg-surface p-4 shadow-card">
               <p className="text-xs text-text-muted">Mawakala: <strong className="text-text">{agentsData?.summary.approvedAgents ?? 0}</strong> Hai / {agentsData?.summary.pendingAgents ?? 0} Pending</p>
-              <button type="button" onClick={() => void act(() => api.matureCommissions(), 'Kamisheni zilizofika siku 7 zimehamia AVAILABLE.')} className="mt-2 min-h-9 rounded-full bg-brand-primary text-xs font-bold text-surface">Kamilisha Siku 7</button>
+              <button type="button" onClick={() => void act(() => api.matureCommissions(), 'Kamisheni zilizofika siku 7 zimehamia AVAILABLE.')} className="mt-2 min-h-11 rounded-full bg-brand-primary text-xs font-bold text-surface">Kamilisha Siku 7</button>
             </div>
           </div>
 
@@ -804,14 +804,14 @@ export function AdminView({
                     onChange={e => { setAgentSearch(e.target.value); setAgentPage(1); }}
                     placeholder="Tafuta wakala au code…"
                     aria-label="Tafuta mawakala"
-                    className="min-h-8 w-40 bg-transparent text-xs text-text placeholder:text-text-muted focus:outline-none"
+                    className="min-h-11 w-40 bg-transparent text-xs text-text placeholder:text-text-muted focus:outline-none"
                   />
                 </div>
                 <select
                   aria-label="Chuja hali ya wakala"
                   value={agentFilter}
                   onChange={e => { setAgentFilter(e.target.value as 'ALL' | 'APPROVED' | 'PENDING'); setAgentPage(1); }}
-                  className="min-h-8 rounded-full border border-border bg-app-bg px-3 text-xs font-bold text-text"
+                  className="min-h-11 rounded-full border border-border bg-app-bg px-3 text-xs font-bold text-text"
                 >
                   <option value="ALL">Wote</option>
                   <option value="APPROVED">APPROVED</option>
@@ -840,7 +840,7 @@ export function AdminView({
                   <button
                     type="button"
                     onClick={() => void act(() => api.setAgentApproval(a.id, !a.isApproved), `${a.code} imesasishwa.`)}
-                    className={`min-h-9 w-full rounded-full px-3 text-xs font-bold ${a.isApproved ? 'border border-error/40 bg-surface text-error' : 'bg-brand-green text-surface'}`}
+                    className={`min-h-11 w-full rounded-full px-3 text-xs font-bold ${a.isApproved ? 'border border-error/40 bg-surface text-error' : 'bg-brand-green text-surface'}`}
                   >
                     {a.isApproved ? 'Sitisha' : 'Idhinisha'}
                   </button>
@@ -862,7 +862,7 @@ export function AdminView({
                       <td className="py-2.5 font-bold text-brand-green">{tzs(a.availableTzs)}</td>
                       <td className="py-2.5"><StatusPill status={a.isApproved ? 'APPROVED' : 'PENDING'} /></td>
                       <td className="py-2.5 text-right">
-                        <button type="button" onClick={() => void act(() => api.setAgentApproval(a.id, !a.isApproved), `${a.code} imesasishwa.`)} className={`min-h-8 rounded-full px-3 text-xs font-bold ${a.isApproved ? 'border border-error/40 text-error' : 'bg-brand-green text-surface'}`}>
+                        <button type="button" onClick={() => void act(() => api.setAgentApproval(a.id, !a.isApproved), `${a.code} imesasishwa.`)} className={`min-h-11 rounded-full px-3 text-xs font-bold ${a.isApproved ? 'border border-error/40 text-error' : 'bg-brand-green text-surface'}`}>
                           {a.isApproved ? 'Sitisha' : 'Idhinisha'}
                         </button>
                       </td>
@@ -888,18 +888,18 @@ export function AdminView({
                 <div><p className="text-sm font-bold text-text">{tzs(p.amountTzs)} — {p.agent.fullName} ({p.agentCode})</p><p className="text-xs text-text-muted">{p.paymentNetwork} · {p.paymentPhone}</p></div>
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusPill status={p.status} />
-                  {p.status === 'REQUESTED' && <button type="button" onClick={() => void act(() => api.updatePayout(p.id, 'APPROVED'), 'Payout imeidhinishwa.')} className="min-h-8 rounded-full bg-brand-primary px-3 text-xs font-bold text-surface">Kubali</button>}
+                  {p.status === 'REQUESTED' && <button type="button" onClick={() => void act(() => api.updatePayout(p.id, 'APPROVED'), 'Payout imeidhinishwa.')} className="min-h-11 rounded-full bg-brand-primary px-3 text-xs font-bold text-surface">Kubali</button>}
                   {p.status === 'APPROVED' && (
                     <>
-                      <input value={paidNote[p.id] ?? ''} onChange={e => setPaidNote(n => ({ ...n, [p.id]: e.target.value }))} placeholder="Rejeleo" className="min-h-8 rounded-full border border-border bg-app-bg px-3 text-xs text-text" />
-                      <button type="button" onClick={() => void act(() => api.updatePayout(p.id, 'PAID', paidNote[p.id]), 'Imewekwa PAID.')} className="min-h-8 rounded-full bg-brand-green px-3 text-xs font-bold text-surface">Weka PAID</button>
+                      <input value={paidNote[p.id] ?? ''} onChange={e => setPaidNote(n => ({ ...n, [p.id]: e.target.value }))} placeholder="Rejeleo" className="min-h-11 rounded-full border border-border bg-app-bg px-3 text-xs text-text" />
+                      <button type="button" onClick={() => void act(() => api.updatePayout(p.id, 'PAID', paidNote[p.id]), 'Imewekwa PAID.')} className="min-h-11 rounded-full bg-brand-green px-3 text-xs font-bold text-surface">Weka PAID</button>
                     </>
                   )}
                   {(p.status === 'REQUESTED' || p.status === 'APPROVED') && (
                     <button
                       type="button"
                       onClick={() => setConfirmAction({ kind: 'reject-payout', id: p.id, label: `${tzs(p.amountTzs)} (${p.agent.fullName})` })}
-                      className="inline-flex min-h-8 items-center gap-1 rounded-full border border-error/40 px-3 text-xs font-bold text-error hover:bg-error/10"
+                      className="inline-flex min-h-11 items-center gap-1 rounded-full border border-error/40 px-3 text-xs font-bold text-error hover:bg-error/10"
                     >
                       <XCircle size={13} /> Kataa
                     </button>
@@ -921,14 +921,14 @@ export function AdminView({
                     onChange={e => { setCommSearch(e.target.value); setCommPage(1); }}
                     placeholder="Tafuta oda au code…"
                     aria-label="Tafuta kamisheni"
-                    className="min-h-8 w-36 bg-transparent text-xs text-text placeholder:text-text-muted focus:outline-none"
+                    className="min-h-11 w-36 bg-transparent text-xs text-text placeholder:text-text-muted focus:outline-none"
                   />
                 </div>
                 <select
                   aria-label="Chuja hali ya kamisheni"
                   value={commFilter}
                   onChange={e => { setCommFilter(e.target.value as 'ALL' | 'PENDING' | 'AVAILABLE' | 'PAID' | 'VOIDED'); setCommPage(1); }}
-                  className="min-h-8 rounded-full border border-border bg-app-bg px-3 text-xs font-bold text-text"
+                  className="min-h-11 rounded-full border border-border bg-app-bg px-3 text-xs font-bold text-text"
                 >
                   <option value="ALL">Hali zote</option>
                   <option value="PENDING">PENDING</option>
@@ -936,7 +936,7 @@ export function AdminView({
                   <option value="PAID">PAID</option>
                   <option value="VOIDED">VOIDED</option>
                 </select>
-                <button type="button" onClick={exportCommissionsCsv} className="inline-flex min-h-8 items-center gap-1 rounded-full border border-border bg-tint px-3 text-xs font-bold text-brand-primary"><Download size={13} /> CSV</button>
+                <button type="button" onClick={exportCommissionsCsv} className="inline-flex min-h-11 items-center gap-1 rounded-full border border-border bg-tint px-3 text-xs font-bold text-brand-primary"><Download size={13} /> CSV</button>
               </div>
             </div>
             {!filteredCommissions.length && <p className="py-3 text-xs text-text-muted">Hakuna kamisheni zinazolingana.</p>}
@@ -949,7 +949,7 @@ export function AdminView({
                     <button
                       type="button"
                       onClick={() => setConfirmAction({ kind: 'void-commission', id: c.id, label: `${c.orderRef} (${tzs(c.amountTzs)})` })}
-                      className="min-h-8 rounded-full border border-error/40 px-2.5 font-bold text-error hover:bg-error/10"
+                      className="min-h-11 rounded-full border border-error/40 px-2.5 font-bold text-error hover:bg-error/10"
                     >
                       Futa (VOIDED)
                     </button>
@@ -986,9 +986,9 @@ export function AdminView({
               <div key={a.id} className="space-y-2 rounded-xl border border-error/30 bg-error/10 p-3 text-xs">
                 <div><p className="font-bold text-error">{a.source} · {a.matchedPattern}</p><p className="text-text-secondary">{a.snippet}</p></div>
                 <div className="flex flex-wrap gap-1.5">
-                  <button type="button" onClick={() => void act(() => api.leakageAction(a.id, 'WARN'), 'Onyo limerekodiwa.')} className="min-h-7 rounded-full bg-brand-gold px-2.5 text-[11px] font-bold text-text">Onyo</button>
-                  <button type="button" onClick={() => void act(() => api.leakageAction(a.id, 'DOWNRANK'), 'Imepunguzwa kwenye orodha.')} className="min-h-7 rounded-full bg-brand-accent px-2.5 text-[11px] font-bold text-surface">Punguza</button>
-                  <button type="button" onClick={() => void act(() => api.leakageAction(a.id, 'SUSPEND'), 'Akaunti imesimamishwa.')} className="min-h-7 rounded-full bg-error px-2.5 text-[11px] font-bold text-surface">Simamisha</button>
+                  <button type="button" onClick={() => void act(() => api.leakageAction(a.id, 'WARN'), 'Onyo limerekodiwa.')} className="min-h-11 rounded-full bg-brand-gold px-2.5 text-[11px] font-bold text-text">Onyo</button>
+                  <button type="button" onClick={() => void act(() => api.leakageAction(a.id, 'DOWNRANK'), 'Imepunguzwa kwenye orodha.')} className="min-h-11 rounded-full bg-brand-accent px-2.5 text-[11px] font-bold text-surface">Punguza</button>
+                  <button type="button" onClick={() => void act(() => api.leakageAction(a.id, 'SUSPEND'), 'Akaunti imesimamishwa.')} className="min-h-11 rounded-full bg-error px-2.5 text-[11px] font-bold text-surface">Simamisha</button>
                 </div>
               </div>
             ))}
@@ -1010,12 +1010,12 @@ export function AdminView({
                         value={ticketNote[t.id] ?? ''}
                         onChange={e => setTicketNote(p => ({ ...p, [t.id]: e.target.value }))}
                         placeholder="Jibu / hatua"
-                        className="min-h-8 rounded-full border border-border bg-app-bg px-3 text-xs text-text"
+                        className="min-h-11 rounded-full border border-border bg-app-bg px-3 text-xs text-text"
                       />
-                      <button type="button" onClick={() => void act(() => api.resolveTicket(t.id, 'RESOLVED', ticketNote[t.id] || 'Imetatuliwa'), 'Tiketi imetatuliwa.')} className="min-h-8 rounded-full bg-brand-green px-3 font-bold text-surface">Tatua</button>
+                      <button type="button" onClick={() => void act(() => api.resolveTicket(t.id, 'RESOLVED', ticketNote[t.id] || 'Imetatuliwa'), 'Tiketi imetatuliwa.')} className="min-h-11 rounded-full bg-brand-green px-3 font-bold text-surface">Tatua</button>
                     </>
                   ) : (
-                    <button type="button" onClick={() => void act(() => api.resolveTicket(t.id, 'OPEN'), 'Tiketi imefunguliwa tena.')} className="min-h-8 rounded-full border border-border px-3 font-bold text-text-secondary">Fungua</button>
+                    <button type="button" onClick={() => void act(() => api.resolveTicket(t.id, 'OPEN'), 'Tiketi imefunguliwa tena.')} className="min-h-11 rounded-full border border-border px-3 font-bold text-text-secondary">Fungua</button>
                   )}
                 </div>
               </div>
@@ -1029,15 +1029,15 @@ export function AdminView({
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-surface p-4 shadow-card">
             <span className="mr-2 text-xs font-bold text-text">Pakua Ripoti (CSV):</span>
-            <button type="button" onClick={exportPlatformCsv} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-tint px-3 text-xs font-bold text-brand-primary"><Download size={14} /> Mauzo &amp; Oda</button>
-            <button type="button" onClick={exportCommissionsCsv} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-tint px-3 text-xs font-bold text-brand-primary"><Download size={14} /> Kamisheni</button>
-            <button type="button" onClick={exportVendorsCsv} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-tint px-3 text-xs font-bold text-brand-primary"><Download size={14} /> Vendors</button>
+            <button type="button" onClick={exportPlatformCsv} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-tint px-3 text-xs font-bold text-brand-primary"><Download size={14} /> Mauzo &amp; Oda</button>
+            <button type="button" onClick={exportCommissionsCsv} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-tint px-3 text-xs font-bold text-brand-primary"><Download size={14} /> Kamisheni</button>
+            <button type="button" onClick={exportVendorsCsv} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-tint px-3 text-xs font-bold text-brand-primary"><Download size={14} /> Vendors</button>
           </div>
 
           <form onSubmit={addZone} className="flex flex-wrap gap-2 rounded-2xl border border-border bg-surface p-4 shadow-card">
-            <input name="name" required placeholder="Jina la kampasi/eneo" className="min-h-10 flex-1 rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
-            <input name="fee" type="number" min={0} required placeholder="Ada (TZS)" className="min-h-10 w-36 rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
-            <button type="submit" className="min-h-10 rounded-xl bg-brand-primary px-4 text-sm font-bold text-surface">Ongeza Eneo</button>
+            <input name="name" required placeholder="Jina la kampasi/eneo" className="min-h-11 flex-1 rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+            <input name="fee" type="number" min={0} required placeholder="Ada (TZS)" className="min-h-11 w-36 rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+            <button type="submit" className="min-h-11 rounded-xl bg-brand-primary px-4 text-sm font-bold text-surface">Ongeza Eneo</button>
           </form>
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -1054,19 +1054,19 @@ export function AdminView({
                     aria-label={`Ada ya ${z.name}`}
                     value={zoneFeeEdit[z.id] ?? String(z.deliveryFeeTzs)}
                     onChange={e => setZoneFeeEdit(p => ({ ...p, [z.id]: e.target.value }))}
-                    className="min-h-8 w-28 rounded-lg border border-border bg-app-bg px-2 text-xs font-bold text-text"
+                    className="min-h-11 w-28 rounded-lg border border-border bg-app-bg px-2 text-xs font-bold text-text"
                   />
                   <button
                     type="button"
                     onClick={() => void act(() => api.updateZone(z.id, { deliveryFeeTzs: Number(zoneFeeEdit[z.id] ?? z.deliveryFeeTzs) }), `Ada ya ${z.name} imesasishwa.`)}
-                    className="min-h-8 rounded-full bg-brand-primary px-3 text-[11px] font-bold text-surface"
+                    className="min-h-11 rounded-full bg-brand-primary px-3 text-[11px] font-bold text-surface"
                   >
                     Hifadhi
                   </button>
                   <button
                     type="button"
                     onClick={() => void act(() => api.updateZone(z.id, { isActive: !z.isActive }), `${z.name} imesasishwa.`)}
-                    className="min-h-8 rounded-full border border-border px-2.5 text-[11px] font-bold text-text-secondary"
+                    className="min-h-11 rounded-full border border-border px-2.5 text-[11px] font-bold text-text-secondary"
                   >
                     {z.isActive ? 'Zima' : 'Washa'}
                   </button>
@@ -1091,20 +1091,20 @@ export function AdminView({
             ].map(([name, label, def]) => (
               <label key={String(name)} className="flex items-center justify-between gap-3 text-xs font-semibold text-text-muted">
                 <span>{String(label)}</span>
-                <input name={String(name)} type="number" defaultValue={Number(def)} className="min-h-9 w-24 rounded-lg border border-border bg-app-bg px-2 text-right font-bold text-text" />
+                <input name={String(name)} type="number" defaultValue={Number(def)} className="min-h-11 w-24 rounded-lg border border-border bg-app-bg px-2 text-right font-bold text-text" />
               </label>
             ))}
-            <button type="submit" className="min-h-10 w-full rounded-full bg-brand-primary text-sm font-bold text-surface">Hifadhi Mipangilio</button>
+            <button type="submit" className="min-h-11 w-full rounded-full bg-brand-primary text-sm font-bold text-surface">Hifadhi Mipangilio</button>
           </form>
 
           <form onSubmit={addAdmin} className="space-y-3 rounded-2xl border border-border bg-surface p-5 shadow-card">
             <h3 className="flex items-center gap-2 text-base font-bold text-text"><UserPlus size={18} className="text-brand-primary" /> Ongeza Admin Mpya</h3>
-            <input name="fullName" required placeholder="Jina kamili" className="min-h-10 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
-            <input name="phone" required placeholder="+255XXXXXXXXX" className="min-h-10 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
-            <input name="email" type="email" required placeholder="admin2@oda.example" className="min-h-10 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
-            <input name="password" type="password" required minLength={8} placeholder="Nenosiri" className="min-h-10 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
-            <select name="role" className="min-h-10 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text"><option value="ADMIN">ADMIN</option><option value="SUPER_ADMIN">SUPER_ADMIN</option></select>
-            <button type="submit" className="min-h-10 w-full rounded-full bg-brand-green text-sm font-bold text-surface">Unda Admin</button>
+            <input name="fullName" required placeholder="Jina kamili" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+            <input name="phone" required placeholder="+255XXXXXXXXX" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+            <input name="email" type="email" required placeholder="admin2@oda.example" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+            <input name="password" type="password" required minLength={8} placeholder="Nenosiri" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+            <select name="role" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text"><option value="ADMIN">ADMIN</option><option value="SUPER_ADMIN">SUPER_ADMIN</option></select>
+            <button type="submit" className="min-h-11 w-full rounded-full bg-brand-green text-sm font-bold text-surface">Unda Admin</button>
           </form>
 
           <div className="space-y-2 rounded-2xl border border-border bg-surface p-5 shadow-card lg:col-span-2">
@@ -1121,7 +1121,7 @@ export function AdminView({
                       aria-label={`Role ya ${a.fullName}`}
                       value={a.role}
                       onChange={e => void act(() => api.changeRole(a.id, e.target.value as UserRole), `Role ya ${a.fullName} imebadilishwa.`)}
-                      className="min-h-8 rounded-full border border-border bg-app-bg px-3 text-xs font-bold text-text"
+                      className="min-h-11 rounded-full border border-border bg-app-bg px-3 text-xs font-bold text-text"
                     >
                       <option value="ADMIN">ADMIN</option>
                       <option value="SUPER_ADMIN">SUPER_ADMIN</option>
@@ -1129,7 +1129,7 @@ export function AdminView({
                     <button
                       type="button"
                       onClick={() => setConfirmAction({ kind: 'remove-admin', id: a.id, label: a.fullName })}
-                      className="inline-flex min-h-8 items-center gap-1 rounded-full border border-error/40 px-3 text-xs font-bold text-error hover:bg-error/10"
+                      className="inline-flex min-h-11 items-center gap-1 rounded-full border border-error/40 px-3 text-xs font-bold text-error hover:bg-error/10"
                     >
                       <Trash2 size={13} /> Ondoa
                     </button>

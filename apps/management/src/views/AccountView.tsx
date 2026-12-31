@@ -170,7 +170,7 @@ export function AccountView({
                 type="button"
                 onClick={() => fileRef.current?.click()}
                 aria-label="Badili picha ya wasifu"
-                className="absolute -bottom-1 -right-1 grid size-8 place-items-center rounded-full border border-border bg-surface text-brand-primary shadow-card hover:bg-tint"
+                className="absolute -bottom-1 -right-1 grid size-11 place-items-center rounded-full border border-border bg-surface text-brand-primary shadow-card hover:bg-tint"
               >
                 <Camera size={14} aria-hidden="true" />
               </button>
@@ -214,9 +214,9 @@ export function AccountView({
               <KeyRound size={18} className="text-brand-primary" aria-hidden="true" />
               <h2 className="font-display text-base font-extrabold text-text">Badili Nenosiri</h2>
             </div>
-            <input required type="password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} placeholder="Nenosiri la sasa" className="min-h-10 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
-            <input required type="password" minLength={8} value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="Nenosiri jipya (angalau herufi 8)" className="min-h-10 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
-            <button type="submit" disabled={savingPwd} className="min-h-10 w-full rounded-full border border-brand-primary bg-surface text-xs font-bold text-brand-primary hover:bg-tint disabled:opacity-50">
+            <input required type="password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} placeholder="Nenosiri la sasa" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+            <input required type="password" minLength={8} value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="Nenosiri jipya (angalau herufi 8)" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+            <button type="submit" disabled={savingPwd} className="min-h-11 w-full rounded-full border border-brand-primary bg-surface text-xs font-bold text-brand-primary hover:bg-tint disabled:opacity-50">
               {savingPwd ? 'Inabadilisha…' : 'Sasisha Nenosiri'}
             </button>
           </form>
@@ -242,7 +242,7 @@ export function AccountView({
                 value={currentPin}
                 onChange={e => setCurrentPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
                 placeholder="PIN ya sasa (••••)"
-                className="min-h-10 w-full rounded-xl border border-border bg-app-bg px-3 text-center font-mono text-base font-bold tracking-[0.4em] text-text"
+                className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-center font-mono text-base font-bold tracking-[0.4em] text-text"
               />
             )}
             <div className="grid grid-cols-2 gap-2">
@@ -254,7 +254,7 @@ export function AccountView({
                 value={newPin}
                 onChange={e => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
                 placeholder="PIN mpya"
-                className="min-h-10 w-full rounded-xl border border-border bg-app-bg px-3 text-center font-mono text-base font-bold tracking-[0.4em] text-text"
+                className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-center font-mono text-base font-bold tracking-[0.4em] text-text"
               />
               <input
                 type="password"
@@ -264,10 +264,10 @@ export function AccountView({
                 value={confirmPin}
                 onChange={e => setConfirmPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
                 placeholder="Rudia PIN"
-                className="min-h-10 w-full rounded-xl border border-border bg-app-bg px-3 text-center font-mono text-base font-bold tracking-[0.4em] text-text"
+                className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-center font-mono text-base font-bold tracking-[0.4em] text-text"
               />
             </div>
-            <button type="submit" disabled={savingPin} className="min-h-10 w-full rounded-full bg-brand-primary text-xs font-bold text-surface hover:bg-brand-green disabled:opacity-50">
+            <button type="submit" disabled={savingPin} className="min-h-11 w-full rounded-full bg-brand-primary text-xs font-bold text-surface hover:bg-brand-green disabled:opacity-50">
               {savingPin ? 'Inahifadhi…' : hasPin ? 'Badili PIN ya Malipo' : 'Weka PIN ya Malipo'}
             </button>
           </form>
@@ -278,14 +278,14 @@ export function AccountView({
               <MessageSquarePlus size={18} className="text-brand-accent" aria-hidden="true" />
               <h2 className="font-display text-base font-extrabold text-text">Tuma Changamoto / Maboresho</h2>
             </div>
-            <select value={fbCategory} onChange={e => setFbCategory(e.target.value)} className="min-h-10 w-full rounded-xl border border-border bg-app-bg px-3 text-xs font-semibold text-text">
+            <select value={fbCategory} onChange={e => setFbCategory(e.target.value)} className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-xs font-semibold text-text">
               <option value="Pendekezo la Maboresho">Pendekezo la Maboresho</option>
               <option value="Hitilafu ya Mfumo">Hitilafu ya Mfumo</option>
               <option value="Tatizo la Oda">Tatizo la Oda</option>
               <option value="Mengineyo">Mengineyo</option>
             </select>
             <textarea required rows={3} maxLength={800} value={fbMessage} onChange={e => setFbMessage(e.target.value)} placeholder="Eleza changamoto au pendekezo lako kwa timu ya ODA…" className="w-full rounded-xl border border-border bg-app-bg p-3 text-sm text-text" />
-            <button type="submit" disabled={sendingFb} className="min-h-10 w-full rounded-full bg-brand-accent text-xs font-bold text-surface hover:bg-brand-orange-dark disabled:opacity-50">
+            <button type="submit" disabled={sendingFb} className="min-h-11 w-full rounded-full bg-brand-accent text-xs font-bold text-surface hover:bg-brand-orange-dark disabled:opacity-50">
               {sendingFb ? 'Inatuma…' : 'Tuma kwa Admin'}
             </button>
           </form>

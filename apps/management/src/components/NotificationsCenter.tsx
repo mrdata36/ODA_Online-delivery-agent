@@ -296,7 +296,7 @@ export function MobileNotificationBanner({
         type="button"
         onClick={onDismiss}
         aria-label="Funga taarifa"
-        className="grid min-h-8 min-w-8 shrink-0 place-items-center rounded-full text-text-muted hover:bg-app-bg hover:text-text"
+        className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-full text-text-muted hover:bg-app-bg hover:text-text"
       >
         <X size={15} aria-hidden="true" />
       </button>
@@ -356,7 +356,7 @@ export function NotificationsDrawer({
             type="button"
             onClick={onClose}
             aria-label="Funga taarifa"
-            className="grid min-h-10 min-w-10 place-items-center rounded-full border border-border bg-app-bg text-text hover:bg-tint"
+            className="grid min-h-11 min-w-11 place-items-center rounded-full border border-border bg-app-bg text-text hover:bg-tint"
           >
             <X size={17} aria-hidden="true" />
           </button>
@@ -368,16 +368,16 @@ export function NotificationsDrawer({
             <button
               type="button"
               onClick={sound.active ? sound.toggleSound : sound.enableSound}
-              className="inline-flex min-h-8 items-center gap-1 rounded-full bg-surface px-2.5 text-[11px] font-bold text-brand-primary ring-1 ring-inset ring-border hover:bg-tint"
+              className="inline-flex min-h-11 items-center gap-1 rounded-full bg-surface px-3 text-xs font-bold text-brand-primary ring-1 ring-inset ring-border hover:bg-tint"
             >
-              {sound.active ? <><Volume2 size={13} aria-hidden="true" /> Zima sauti</> : <><VolumeX size={13} aria-hidden="true" /> Washa sauti</>}
+              {sound.active ? <><Volume2 size={14} aria-hidden="true" /> Zima sauti</> : <><VolumeX size={14} aria-hidden="true" /> Washa sauti</>}
             </button>
           </div>
           <button
             type="button"
             disabled={unreadCount === 0}
             onClick={onMarkAllRead}
-            className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-surface px-3 text-xs font-bold text-brand-primary ring-1 ring-inset ring-border hover:bg-tint disabled:opacity-40"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-surface px-3.5 text-xs font-bold text-brand-primary ring-1 ring-inset ring-border hover:bg-tint disabled:opacity-40"
           >
             <CheckCheck size={14} aria-hidden="true" /> Weka zote zimesomwa
           </button>

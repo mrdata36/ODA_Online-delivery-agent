@@ -411,7 +411,7 @@ function AuthenticatedShell({
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-app-bg px-3 text-xs font-bold text-text">
+            <span className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-border bg-app-bg px-3 text-xs font-bold text-text">
               <Calendar size={14} className="text-brand-primary" aria-hidden="true" /> Wiki hii
             </span>
 
@@ -421,7 +421,7 @@ function AuthenticatedShell({
                 type="search"
                 aria-label="Tafuta"
                 placeholder="Tafuta oda, mgahawa..."
-                className="min-h-9 w-44 bg-transparent text-xs text-text placeholder:text-text-muted focus:outline-none"
+                className="min-h-11 w-44 bg-transparent text-xs text-text placeholder:text-text-muted focus:outline-none"
               />
             </div>
 
@@ -443,7 +443,7 @@ function AuthenticatedShell({
               {user.avatarUrl ? (
                 <img src={resolveMediaUrl(user.avatarUrl, api.apiUrl) ?? ''} alt={user.fullName} className="size-8 rounded-full border border-brand-gold object-cover" />
               ) : (
-                <span className="grid size-8 place-items-center rounded-full border border-brand-gold bg-brand-primary text-xs font-bold text-surface">
+                <span className="grid size-11 place-items-center rounded-full border border-brand-gold bg-brand-primary text-xs font-bold text-surface">
                   {initials}
                 </span>
               )}
@@ -464,7 +464,7 @@ function AuthenticatedShell({
                 type="button"
                 onClick={() => setNotifsOpen(true)}
                 aria-label="Taarifa na Matangazo"
-                className="relative grid size-10 place-items-center rounded-full border border-border bg-app-bg text-text"
+                className="relative grid size-11 place-items-center rounded-full border border-border bg-app-bg text-text"
               >
                 <Bell size={17} aria-hidden="true" />
                 {notifs.unreadCount > 0 && (
@@ -477,7 +477,7 @@ function AuthenticatedShell({
                 type="button"
                 onClick={logout}
                 aria-label="Ondoka"
-                className="grid size-10 place-items-center rounded-full border border-border bg-app-bg text-text"
+                className="grid size-11 place-items-center rounded-full border border-border bg-app-bg text-text"
               >
                 <LogOut size={16} aria-hidden="true" />
               </button>
@@ -502,7 +502,7 @@ function AuthenticatedShell({
                     type="button"
                     onClick={() => setNotifsOpen(true)}
                     aria-label="Taarifa na Matangazo"
-                    className="relative grid size-10 place-items-center rounded-full bg-surface/15 text-surface backdrop-blur-sm"
+                    className="relative grid size-11 place-items-center rounded-full bg-surface/15 text-surface backdrop-blur-sm"
                   >
                     <Bell size={18} aria-hidden="true" />
                     {notifs.unreadCount > 0 && (
@@ -515,7 +515,7 @@ function AuthenticatedShell({
                     type="button"
                     onClick={logout}
                     aria-label="Ondoka"
-                    className="grid size-10 place-items-center rounded-full bg-surface/15 text-surface backdrop-blur-sm"
+                    className="grid size-11 place-items-center rounded-full bg-surface/15 text-surface backdrop-blur-sm"
                   >
                     <LogOut size={17} aria-hidden="true" />
                   </button>

@@ -1,0 +1,42 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-padding-top: 4.5rem;
+    scroll-padding-bottom: 6.5rem;
+  }
+  body { @apply bg-border font-sans text-text antialiased; }
+  :focus-visible { @apply outline-none ring-2 ring-brand-secondary ring-offset-2 ring-offset-surface; }
+  ::selection { @apply bg-brand-primary text-surface; }
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@keyframes oda-scan {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(216px); }
+}
+
+@keyframes oda-shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-8px); }
+  40%, 80% { transform: translateX(8px); }
+}
+
+@layer utilities {
+  .animate-oda-scan { animation: oda-scan 2.4s ease-in-out infinite; }
+  .animate-oda-shake { animation: oda-shake 0.38s ease-in-out; }
+}

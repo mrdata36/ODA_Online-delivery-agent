@@ -69,7 +69,7 @@ export function ConfirmReasonDialog({
             disabled={busy}
             onClick={onClose}
             aria-label="Funga dirisha"
-            className="grid size-9 shrink-0 place-items-center rounded-full border border-border bg-app-bg text-text hover:bg-tint disabled:opacity-40"
+            className="grid size-11 shrink-0 place-items-center rounded-full border border-border bg-app-bg text-text hover:bg-tint disabled:opacity-40"
           >
             <X size={16} aria-hidden="true" />
           </button>
@@ -104,14 +104,14 @@ export function ConfirmReasonDialog({
               type="button"
               disabled={busy}
               onClick={onClose}
-              className="min-h-10 rounded-full border border-border bg-surface px-4 text-xs font-bold text-text-secondary hover:bg-tint disabled:opacity-40"
+              className="min-h-11 rounded-full border border-border bg-surface px-4 text-xs font-bold text-text-secondary hover:bg-tint disabled:opacity-40"
             >
               Ghairi
             </button>
             <button
               type="submit"
               disabled={busy}
-              className="min-h-10 rounded-full bg-error px-5 text-xs font-bold text-surface hover:bg-error/90 disabled:opacity-50"
+              className="min-h-11 rounded-full bg-error px-5 text-xs font-bold text-surface hover:bg-error/90 disabled:opacity-50"
             >
               {busy ? 'Inashughulikia…' : confirmLabel}
             </button>
