@@ -198,11 +198,18 @@ export default function App() {
         <PwaUpdatePrompt />
         <div className="grid min-h-screen place-items-center bg-app-bg px-4 py-8">
         <div className="w-full max-w-sm space-y-5 rounded-3xl border border-border bg-surface p-7 shadow-card">
-          <div className="flex justify-end">
+          <div className="flex items-center justify-between gap-3">
+            <span className="inline-flex h-14 w-28 shrink-0 items-center overflow-hidden">
+              <img
+                src="/logo.png"
+                alt="ODA"
+                decoding="async"
+                className="-ml-2 h-28 w-28 max-w-none shrink-0 object-contain"
+              />
+            </span>
             <LanguageSwitcher variant="light" />
           </div>
-          <div className="space-y-2 text-center">
-            <img src="/logo.png" alt="ODA" decoding="async" className="mx-auto aspect-square h-11 w-11 object-contain" />
+          <div className="space-y-1.5 text-center">
             <h1 className="font-display text-2xl font-extrabold text-text">{t('login.title')}</h1>
             <p className="text-xs text-text-muted">{t('login.subtitle')}</p>
           </div>

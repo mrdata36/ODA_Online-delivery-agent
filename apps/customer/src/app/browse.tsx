@@ -1,5 +1,5 @@
-import { AlertTriangle, ArrowRight, Bike, ChevronDown, ChevronRight, Clock3, LocateFixed, MapPin, Plus, RotateCcw, Search, X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { AlertTriangle, ArrowRight, Bike, Check, ChevronDown, ChevronRight, Clock3, LocateFixed, MapPin, Plus, RotateCcw, Search, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { LanguageSwitcher, useI18n } from '../i18n/LanguageContext';
 import type { TranslationKey } from '../i18n/translations';
@@ -27,7 +27,31 @@ export function Home() {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<HomeCategory | null>(null);
   const [zone, setZone] = useState<Zone>('near');
+  const [campusOpen, setCampusOpen] = useState(false);
+  const campusPickerRef = useRef<HTMLDivElement>(null);
+  const campusBtnRef = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!campusOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (campusPickerRef.current && !campusPickerRef.current.contains(event.target as Node)) {
+        setCampusOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setCampusOpen(false);
+        campusBtnRef.current?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [campusOpen]);
   const reorderTarget = user && status === 'ready'
     ? (orders.find(o => o.status === 'DELIVERED' && o.items.length > 0) ?? orders.find(o => o.items.length > 0) ?? null)
     : null;
@@ -62,31 +86,59 @@ export function Home() {
     list.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
   return <div>
-    <section className="relative h-[340px] overflow-hidden">
-      <MapBackdrop
-        center={origin}
-        userPoint={usingGps ? coords : null}
-        restaurants={mapPoints}
-        onSelect={id => navigate(`/mgahawa/${id}`)}
-      />
-      <div className="pointer-events-none absolute inset-x-4 top-4 z-10 space-y-3">
-        <div className="pointer-events-auto flex items-center gap-2">
-          <div className="flex min-w-0 flex-1 items-center gap-2.5 rounded-2xl border border-border/60 bg-surface px-3 py-2 shadow-md shadow-text/10">
-            <Logo className="size-8" />
+    <section className="relative h-[340px]">
+      <div className="absolute inset-0 overflow-hidden">
+        <MapBackdrop
+          center={origin}
+          userPoint={usingGps ? coords : null}
+          restaurants={mapPoints}
+          onSelect={id => navigate(`/mgahawa/${id}`)}
+        />
+      </div>
+      <div className="pointer-events-none absolute inset-x-4 top-4 z-30 space-y-3">
+        <div ref={campusPickerRef} className="pointer-events-auto relative flex items-center gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5 rounded-2xl border border-border/60 bg-surface px-3 py-1.5 shadow-md shadow-text/10">
+            <Logo className="size-8 shrink-0" />
             <span className="h-6 w-px shrink-0 bg-border" aria-hidden="true" />
-            <div className="relative flex min-w-0 flex-1 items-center gap-1.5">
+            <button
+              ref={campusBtnRef}
+              type="button"
+              aria-haspopup="listbox"
+              aria-expanded={campusOpen}
+              aria-labelledby="zone-caption"
+              onClick={() => setCampusOpen(open => !open)}
+              className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-xl text-left"
+            >
               <div className="min-w-0 flex-1">
                 <span id="zone-caption" className="block text-[11px] font-semibold leading-tight text-muted">{t('home.whereAreYou')}</span>
-                <span className="block truncate text-sm font-extrabold leading-tight text-text" aria-hidden="true">{campus.name}</span>
+                <span className="block truncate text-sm font-extrabold leading-tight text-text">{campus.name}</span>
               </div>
-              <ChevronDown size={17} className="ml-auto shrink-0 text-muted" aria-hidden="true" />
-              <select aria-labelledby="zone-caption" value={campus.id} onChange={event => setCampusId(event.target.value as CampusId)}
-                className="absolute inset-0 h-full w-full cursor-pointer opacity-0">
-                {campuses.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
-              </select>
-            </div>
+              <ChevronDown size={17} className={`ml-auto shrink-0 text-muted transition-transform duration-200 ${campusOpen ? 'rotate-180 text-brand-secondary' : ''}`} aria-hidden="true" />
+            </button>
           </div>
           <LanguageSwitcher variant="light" className="shadow-md shadow-text/10" />
+          {campusOpen && (
+            <div className="absolute inset-x-0 top-[calc(100%+8px)] z-40 rounded-2xl border border-border bg-surface p-1.5 shadow-xl shadow-text/15">
+              <ul role="listbox" aria-labelledby="zone-caption" className="space-y-1">
+                {campuses.map(x => {
+                  const selected = x.id === campus.id;
+                  return (
+                    <li key={x.id} role="option" aria-selected={selected}>
+                      <button
+                        type="button"
+                        onClick={() => { setCampusId(x.id as CampusId); setCampusOpen(false); }}
+                        className={`flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm transition-colors ${selected ? 'bg-brand-secondary/10 font-extrabold text-brand-secondary' : 'font-semibold text-text hover:bg-background'}`}
+                      >
+                        <MapPin size={16} className={`shrink-0 ${selected ? 'text-brand-primary' : 'text-muted'}`} aria-hidden="true" />
+                        <span className="min-w-0 flex-1 truncate">{x.name}</span>
+                        {selected && <Check size={16} className="shrink-0 text-brand-secondary" aria-hidden="true" />}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
         </div>
         <div className="no-scrollbar pointer-events-auto flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label={t('home.categoriesAria')}>
           {homeCategories.map(name => <button key={name} type="button" aria-pressed={category === name} onClick={() => setCategory(category === name ? null : name)}
