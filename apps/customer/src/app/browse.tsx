@@ -22,7 +22,7 @@ const homeCategoryKeys: Record<HomeCategory, TranslationKey> = {
 export function Home() {
   const { lang, t } = useI18n();
   const { campus, setCampusId, active, orders, user, reorderFromOrder, coords, geo, locate } = useCustomer();
-  const { restaurants, items, status, error, reload } = useCatalog();
+  const { restaurants, items, status, error, errorCode, reload } = useCatalog();
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<HomeCategory | null>(null);
@@ -183,7 +183,7 @@ export function Home() {
         </div>
         <div className="grid grid-cols-3 gap-1 rounded-full bg-background p-1" role="group" aria-label={t('home.zoneFilterAria')}>
           {zones.map(({ id, key }) => <button key={id} type="button" aria-pressed={zone === id} onClick={() => pickZone(id)}
-            className={`min-h-11 rounded-full px-2 text-sm font-bold ${zone === id ? 'bg-brand-secondary text-surface' : 'text-text'}`}>{t(key)}</button>)}
+            className={`min-h-11 truncate rounded-full px-1.5 text-xs font-bold sm:px-2 sm:text-sm ${zone === id ? 'bg-brand-secondary text-surface' : 'text-text'}`}>{t(key)}</button>)}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={locate} disabled={geo === 'loading'} className={secondary}><LocateFixed size={17} aria-hidden="true" />{geo === 'loading' ? t('home.gpsLoading') : geo === 'granted' ? t('home.gpsRefresh') : t('home.gpsUseMine')}</button>
@@ -201,7 +201,7 @@ export function Home() {
         {geo === 'granted' && !inArusha && <p role="status" className="rounded-xl border border-border bg-background p-3 text-sm text-text">{t('home.gpsOutsideArusha', { campus: campus.name })}</p>}
         {usingGps && <p role="status" className="rounded-xl bg-success/10 p-3 text-sm font-semibold text-brand-leaf">{t('home.gpsFound')}</p>}
         {status === 'loading' ? <div className="space-y-2.5"><VendorCardSkeleton /><VendorCardSkeleton /><VendorCardSkeleton /></div>
-          : status === 'error' ? <ErrorMessage text={error || t('home.vendorsLoadError')} retry={reload} />
+          : status === 'error' ? <ErrorMessage text={errorCode === 'NETWORK_ERROR' ? t('home.networkError') : (error || t('home.vendorsLoadError'))} retry={reload} />
           : !restaurants.length ? <Empty title={t('home.noVendorsTitle')} detail={t('home.noVendorsDetail')} action={<button className={secondary} onClick={reload}>{t('shell.reload')}</button>} />
           : visible.length ? <div className="space-y-2.5">{visible.map(({ restaurant, km, eta }) => <RestaurantCard key={restaurant.id} restaurant={restaurant} fee={restaurant.fee} km={km} eta={eta} />)}</div>
           : <Empty title={t('home.noResultsTitle')} detail={t('home.noResultsDetail')}
@@ -217,13 +217,13 @@ export function RestaurantPage() {
   const { t } = useI18n();
   const { id = '' } = useParams();
   const { restaurant: cartRestaurant, cart, changeItem, count, subtotal } = useCustomer();
-  const { restaurantOf, menuOf, status, error, reload } = useCatalog();
+  const { restaurantOf, menuOf, status, error, errorCode, reload } = useCatalog();
   const [group, setGroup] = useState('Vyote');
   const [replacement, setReplacement] = useState<Item | null>(null);
   const restaurant = restaurantOf(id);
 
   if (!restaurant && status === 'loading') return <RestaurantPageSkeleton />;
-  if (!restaurant && status === 'error') return <div className="space-y-4"><Back to="/" label={t('vendor.back')} /><ErrorMessage text={error || t('vendor.loadError')} retry={reload} /></div>;
+  if (!restaurant && status === 'error') return <div className="space-y-4"><Back to="/" label={t('vendor.back')} /><ErrorMessage text={errorCode === 'NETWORK_ERROR' ? t('home.networkError') : (error || t('vendor.loadError'))} retry={reload} /></div>;
   if (!restaurant) return <Empty title={t('vendor.notFoundTitle')} detail={t('vendor.notFoundDetail')} action={<Link className={primary} to="/">{t('error.goHome')}</Link>} />;
   const menu = menuOf(restaurant.id);
   const groups = Array.from(new Set(menu.map(item => item.group)));

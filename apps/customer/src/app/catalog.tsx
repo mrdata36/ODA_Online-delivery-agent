@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, type PublicVendor } from '../lib/api';
+import { api, ApiError, type PublicVendor } from '../lib/api';
 import { campuses, type Item, type Restaurant } from '../lib/constants';
 import { resolveMediaUrl } from '../lib/image';
 
@@ -52,18 +52,19 @@ function useCatalogState() {
   const [data, setData] = useState<{ restaurants: Restaurant[]; items: Item[] }>({ restaurants: [], items: [] });
   const [status, setStatus] = useState<CatalogStatus>('loading');
   const [error, setError] = useState('');
+  const [errorCode, setErrorCode] = useState<string | null>(null);
 
   const load = useCallback(async (silent: boolean) => {
-    if (!silent) { setStatus('loading'); setError(''); }
+    if (!silent) { setStatus('loading'); setError(''); setErrorCode(null); }
     try {
       setData(toCatalog(await api.publicVendors()));
       setStatus('ready');
       setError('');
+      setErrorCode(null);
     } catch (cause) {
       if (silent) return;
-      setError(cause instanceof Error && cause.message.trim()
-        ? cause.message
-        : 'Imeshindikana kupakia migahawa. Kagua mtandao wako kisha ujaribu tena.');
+      setErrorCode(cause instanceof ApiError ? (cause.code ?? null) : null);
+      setError(cause instanceof Error && cause.message.trim() ? cause.message : '');
       setStatus('error');
     }
   }, []);
@@ -76,11 +77,11 @@ function useCatalogState() {
 
   const { restaurants, items } = data;
   return useMemo(() => ({
-    restaurants, items, status, error, reload: () => load(false),
+    restaurants, items, status, error, errorCode, reload: () => load(false),
     itemOf: (id: string) => items.find(item => item.id === id),
     restaurantOf: (id: string) => restaurants.find(restaurant => restaurant.id === id || restaurant.slug === id),
     menuOf: (restaurantId: string) => items.filter(item => item.restaurant === restaurantId),
-  }), [restaurants, items, status, error, load]);
+  }), [restaurants, items, status, error, errorCode, load]);
 }
 
 const CatalogContext = createContext<ReturnType<typeof useCatalogState> | null>(null);
