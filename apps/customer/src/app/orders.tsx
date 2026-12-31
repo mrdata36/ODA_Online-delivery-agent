@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowRight, Check, ChevronDown, ChevronRight, Clock3, KeyRound, Loader2, Lock, MapPin, Minus, Plus, RotateCcw, ShieldCheck, Wallet, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Check, ChevronDown, ChevronRight, Clock3, KeyRound, Loader2, Lock, MapPin, MessageSquareWarning, Minus, Plus, RotateCcw, ShieldCheck, Wallet, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api, type CustomerOrder, type OrderStatus, type PaymentStatus } from '../lib/api';
@@ -234,6 +234,35 @@ export function Checkout() {
 }
 
 const dateFmt = new Intl.DateTimeFormat('sw-TZ', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Dar_es_Salaam' });
+const stepTimeFmt = new Intl.DateTimeFormat('sw-TZ', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short', timeZone: 'Africa/Dar_es_Salaam' });
+function formatStepTime(iso?: string | null): string | null {
+  if (!iso) return null;
+  const date = new Date(iso);
+  return Number.isFinite(date.getTime()) ? stepTimeFmt.format(date) : null;
+}
+
+function delayNoticeOf(order: CustomerOrder, nowMs: number): string | null {
+  if (!isOrderActive(order.status)) return null;
+  const createdMs = new Date(order.createdAt).getTime();
+  const updatedMs = new Date(order.updatedAt).getTime();
+  if (!Number.isFinite(createdMs)) return null;
+  if (order.status === 'PENDING' && nowMs - createdMs >= 10 * 60_000) {
+    return 'Oda yako inachukua muda kidogo kuthibitishwa na mgahawa. Tunaifuatilia — asante kwa subira yako.';
+  }
+  if (order.status === 'READY' && Number.isFinite(updatedMs) && nowMs - updatedMs >= 15 * 60_000) {
+    return 'Samahani kwa kuchelewa kidogo. Oda yako iko tayari na tunatafuta msafirishaji aliye karibu.';
+  }
+  if (nowMs - createdMs >= 45 * 60_000) {
+    return 'Samahani kwa kuchelewa kidogo. Oda yako bado inashughulikiwa na timu yetu inafuatilia ili ikufikie salama.';
+  }
+  return null;
+}
+
+function reportProblemHref(order: CustomerOrder): string {
+  const digits = (import.meta.env.VITE_SUPPORT_WHATSAPP?.trim() || '255618408568').replace(/\D/g, '') || '255618408568';
+  const text = `Habari ODA, nahitaji msaada kuhusu oda ${order.orderRef} (${order.vendor.name}) — hali: ${orderStatusLabel(order.status)}.`;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+}
 
 const progressSteps = ['Inapokelewa', 'Inaandaliwa', 'Njiani', 'Imefika'] as const;
 function stageIndexOf(status: OrderStatus): number {
@@ -408,7 +437,7 @@ export function Orders() {
 export function Tracking() {
   const { ref } = useParams();
   const navigate = useNavigate();
-  const { orders, cancelOrder, user, reorderFromOrder } = useCustomer();
+  const { orders, cancelOrder, user, reorderFromOrder, now } = useCustomer();
   const { status: catalogStatus } = useCatalog();
   const [liveOrder, setLiveOrder] = useState<CustomerOrder | null>(() => orders.find(entry => entry.orderRef === ref || entry.id === ref) ?? null);
   const [loading, setLoading] = useState(() => !liveOrder);
@@ -462,6 +491,29 @@ export function Tracking() {
   const showReviewPrompt = completed && !order.review && !sent;
   const payBadge = cancelled ? { text: 'Malipo yameghairiwa', tone: 'error' as const } : paymentLabel(order.paymentStatus);
   const methodName = order.paymentMethod === 'MOBILE_MONEY' ? 'Mobile Money' : 'Cash on Delivery';
+  const delayNotice = delayNoticeOf(order, now);
+  const stageTimes = new Map<number, string>();
+  let terminalEntry: { note: string | null; at: string | null } | null = null;
+  for (const entry of order.history ?? []) {
+    if (entry.toStatus === 'CANCELLED' || entry.toStatus === 'REJECTED') {
+      terminalEntry = { note: entry.note, at: formatStepTime(entry.createdAt) };
+      continue;
+    }
+    const idx = stageIndexOf(entry.toStatus);
+    const formatted = formatStepTime(entry.createdAt);
+    if (formatted) stageTimes.set(idx, formatted);
+  }
+  if (!stageTimes.has(0)) {
+    const createdFormatted = formatStepTime(order.createdAt);
+    if (createdFormatted) stageTimes.set(0, createdFormatted);
+  }
+  if (completed && !stageTimes.has(6)) {
+    const deliveredFormatted = formatStepTime(order.deliveredAt ?? order.updatedAt);
+    if (deliveredFormatted) stageTimes.set(6, deliveredFormatted);
+  }
+  if (cancelled && !terminalEntry) {
+    terminalEntry = { note: null, at: formatStepTime(order.updatedAt) };
+  }
 
   async function doCancel() {
     if (!order) return;
@@ -500,16 +552,47 @@ export function Tracking() {
     <Back to="/oda" label="Oda" /><Title title={`Oda ${order.orderRef}`} description={order.vendor.name} />
     {error && <ErrorMessage text={error} />}
     <ActiveCard order={order} />
+    {delayNotice && (
+      <div role="status" className="flex items-start gap-2.5 rounded-2xl border border-brand-secondary/20 bg-background px-4 py-3 text-sm text-text">
+        <Clock3 size={18} className="mt-0.5 shrink-0 text-brand-secondary" aria-hidden="true" />
+        <p className="min-w-0 flex-1 break-words leading-snug">{delayNotice}</p>
+      </div>
+    )}
     <section className={panel} aria-labelledby="timeline-heading">
-      <h2 id="timeline-heading" className="mb-4 font-extrabold">Hatua za oda</h2>
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="timeline-heading" className="font-extrabold">Hatua za oda</h2>
+        <span className="text-[11px] font-medium text-muted">Saa za Afrika Mashariki (EAT)</span>
+      </div>
+      {cancelled && terminalEntry && (
+        <div role="status" className="mb-4 flex items-start gap-3 rounded-xl border border-error/30 bg-error/5 p-3">
+          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-error text-surface"><X size={15} aria-hidden="true" /></span>
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <div className="flex flex-wrap items-center justify-between gap-x-2">
+              <p className="text-sm font-extrabold text-error">{orderStatusLabel(order.status)}</p>
+              {terminalEntry.at && <time className="text-[11px] font-medium text-muted">{terminalEntry.at}</time>}
+            </div>
+            <p className="break-words text-xs text-text">{terminalEntry.note || (order.status === 'REJECTED' ? 'Mgahawa haukuweza kupokea oda hii.' : 'Oda hii imeghairiwa.')}</p>
+          </div>
+        </div>
+      )}
       <ol>
         {timeline.map((step, index) => {
           const isCurrent = !cancelled && index === stage;
           const isDone = !cancelled && index < stage;
-          return <li key={step.title} aria-current={isCurrent ? 'step' : undefined} className="relative flex min-h-14 gap-3 pb-2">
+          const timeLabel = stageTimes.get(index);
+          return <li key={step.title} aria-current={isCurrent ? 'step' : undefined} className="relative flex min-h-14 gap-3 pb-2 last:min-h-0 last:pb-0">
             {index < timeline.length - 1 && <span className={`absolute left-[13px] top-7 h-[calc(100%-1.75rem)] w-0.5 ${isDone ? 'bg-success' : 'bg-border'}`} />}
-            <span className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold ${isDone ? 'bg-success text-surface' : isCurrent ? 'bg-brand-primary text-surface' : 'bg-background text-text ring-1 ring-inset ring-border'}`}>{isDone ? <Check size={15} /> : index + 1}</span>
-            <div><p className="text-sm font-bold">{step.title}</p><p className="text-sm text-muted">{step.label}</p></div>
+            <span className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold ${isDone ? 'bg-success text-surface' : isCurrent ? 'bg-brand-primary text-surface' : 'bg-background text-muted ring-1 ring-inset ring-border'}`}>{isDone ? <Check size={15} /> : index + 1}</span>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+                <p className="flex items-center gap-1.5 text-sm font-bold text-text">
+                  <span>{step.title}</span>
+                  {isCurrent && <span className="rounded-full bg-brand-primary/10 px-2 py-0.5 text-[10px] font-extrabold text-brand-primary">Sasa</span>}
+                </p>
+                {timeLabel && <time className="whitespace-nowrap text-[11px] font-medium tabular-nums text-muted">{timeLabel}</time>}
+              </div>
+              <p className="text-sm text-muted">{step.label}</p>
+            </div>
           </li>;
         })}
       </ol>
@@ -559,6 +642,14 @@ export function Tracking() {
         <RotateCcw size={17} aria-hidden="true" /> Agiza tena
       </button>
     )}
+    <a
+      href={reportProblemHref(order)}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`${secondary} w-full`}
+    >
+      <MessageSquareWarning size={17} aria-hidden="true" /> Ripoti tatizo
+    </a>
     {canShowCancel && (
       <>
         <button className={`${secondary} w-full`} onClick={() => setConfirm(!confirm)} aria-expanded={confirm}><X size={17} />Ghairi Oda</button>
