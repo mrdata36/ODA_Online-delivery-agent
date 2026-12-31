@@ -1,0 +1,428 @@
+import { ArrowRight, Check, ChevronDown, ChevronRight, Clock3, KeyRound, Lock, MapPin, Minus, Plus, ShieldCheck, Wallet, X } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { api, type CustomerOrder, type OrderStatus, type PaymentStatus } from '../lib/api';
+import { paymentOptions, priceOf, timeline } from '../lib/constants';
+import { RouteMini } from './map';
+import { QrMatrix } from './qr';
+import { useCatalog } from './catalog';
+import { isOrderActive, orderStatusLabel, tzs, useCustomer } from './state';
+import { Back, Empty, ErrorMessage, field, FoodPhoto, panel, primary, RatingValue, secondary, Skeleton, StarRating, StatusPill, Title } from './ui';
+
+function Totals({ subtotal, fee }: { subtotal: number; fee: number }) {
+  return <dl className="space-y-2 text-sm">
+    <div className="flex justify-between gap-3"><dt className="text-muted">Chakula</dt><dd className="font-semibold">{tzs(subtotal)}</dd></div>
+    <div className="flex justify-between gap-3"><dt className="text-muted">Usafiri</dt><dd className="font-semibold">{tzs(fee)}</dd></div>
+    <div className="flex justify-between gap-3 border-t border-dashed border-border pt-3 text-lg font-extrabold"><dt>Jumla</dt><dd>{tzs(subtotal + fee)}</dd></div>
+  </dl>;
+}
+
+const noCart = <Empty title="Kikapu chako kiko wazi" detail="Chagua chakula kwenye menyu ya mgahawa ili kukiongeza hapa."
+  action={<Link to="/" className={primary}>Angalia migahawa <ArrowRight size={17} /></Link>} />;
+
+export function Cart() {
+  const { cart, restaurant, subtotal, fee, changeItem, draft, setDraft } = useCustomer();
+  const { itemOf } = useCatalog();
+  return <div className="space-y-4">
+    <Title title="Kikapu" description={restaurant?.name ?? 'Bidhaa ulizochagua zitaonekana hapa.'} />
+    {!cart.length ? noCart : <>
+      <section className={`${panel} divide-y divide-border`} aria-label="Bidhaa kwenye kikapu">
+        {cart.map(line => {
+          const item = itemOf(line.itemId);
+          return item && <div key={line.itemId} className="flex items-center justify-between gap-2 py-3 first:pt-0 last:pb-0">
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <h2 className="break-words font-bold">{item.name}</h2>
+                {item.discount > 0 && <span className="shrink-0 whitespace-nowrap rounded-md bg-brand-primary px-1.5 py-0.5 text-[11px] font-extrabold text-surface">-{item.discount}%</span>}
+              </div>
+              <p className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-sm">
+                <span className={`whitespace-nowrap font-bold tabular-nums ${item.discount > 0 ? 'text-brand-primary' : 'text-muted'}`}>{tzs(priceOf(item) * line.qty)}</span>
+                {item.discount > 0 && <s className="whitespace-nowrap text-xs font-medium tabular-nums text-muted">{tzs(item.price * line.qty)}</s>}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center rounded-full border border-border">
+              <button onClick={() => changeItem(item.id, -1)} className="grid size-11 place-items-center rounded-full" aria-label={`Punguza ${item.name}`}><Minus size={17} /></button>
+              <span className="min-w-6 text-center text-sm font-bold tabular-nums">{line.qty}</span>
+              <button onClick={() => changeItem(item.id, 1)} disabled={line.qty >= 99} className="grid size-11 place-items-center rounded-full disabled:cursor-not-allowed disabled:text-muted" aria-label={`Ongeza ${item.name}`}><Plus size={17} /></button>
+            </div>
+          </div>;
+        })}
+      </section>
+      <label className={`${panel} block space-y-2 text-sm font-bold`}>
+        Maelekezo maalum <span className="font-normal text-muted">(si lazima)</span>
+        <textarea className={field} rows={2} value={draft.notes} onChange={event => setDraft({ ...draft, notes: event.target.value })} placeholder="Mfano: usiweke pilipili" maxLength={200} />
+      </label>
+      <div className={`${panel} space-y-4`}><Totals subtotal={subtotal} fee={fee} /><Link to="/kikapu/malipo" className={`${primary} min-h-12 w-full text-base`}>Endelea na oda <ArrowRight size={17} /></Link></div>
+    </>}
+  </div>;
+}
+
+export function Checkout() {
+  const { cart, campus, subtotal, fee, draft, setDraft, placeOrder, user, authLoading } = useCustomer();
+  const navigate = useNavigate();
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const selected = paymentOptions.find(option => option.id === draft.method);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!draft.landmark.trim()) { setError('Weka alama ya mahali pa kufikishia.'); return; }
+    if (!user) { navigate('/ingia?next=checkout'); return; }
+    setError('');
+    setSubmitting(true);
+    try {
+      const order = await placeOrder();
+      navigate(`/oda/${order.orderRef}`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Imeshindikana kutuma oda.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+  return <div className="space-y-4">
+    <Back to="/kikapu" label="Kikapu" /><Title title="Malipo" description="Weka mahali pa kufikishia na uchague njia ya malipo." />
+    {!cart.length ? noCart : <form onSubmit={submit} className="space-y-4">
+      <section className={`${panel} space-y-3`} aria-label="Mahali pa kufikishia">
+        <p className="flex items-center gap-2 text-sm font-bold"><MapPin size={19} className="text-brand-primary" />{campus.name}</p>
+        <label className="block text-sm font-bold">Alama ya mahali
+          <input required className={`${field} mt-1.5`} value={draft.landmark} onChange={event => { setError(''); setDraft({ ...draft, landmark: event.target.value }); }}
+            placeholder="Mfano: Lango kuu, Hosteli A" maxLength={150} />
+        </label>
+        <label className="block text-sm font-bold">Maelekezo maalum <span className="font-normal text-muted">(si lazima)</span>
+          <textarea rows={2} className={`${field} mt-1.5`} value={draft.notes} onChange={event => setDraft({ ...draft, notes: event.target.value })} maxLength={200} placeholder="Mfano: Nipigie ukifika" />
+        </label>
+      </section>
+      <fieldset className={`${panel} space-y-3`}>
+        <legend className="sr-only">Njia ya malipo</legend><p className="text-sm font-extrabold" aria-hidden="true">Njia ya malipo</p>
+        <div className="grid grid-cols-2 gap-2">
+          {[...paymentOptions].reverse().map(option => <label key={option.id} className={`flex min-h-11 cursor-pointer items-center justify-center rounded-full border px-2 text-sm font-bold whitespace-nowrap focus-within:outline focus-within:outline-2 focus-within:outline-brand-secondary ${draft.method === option.id ? 'border-brand-secondary bg-brand-secondary text-surface' : 'border-border bg-surface'}`}>
+            <input type="radio" name="payment" className="sr-only" checked={draft.method === option.id} onChange={() => setDraft({ ...draft, method: option.id })} />
+            {option.name}
+          </label>)}
+        </div>
+        <p className="text-sm text-muted">{selected?.id === 'mobile' ? 'Mobile Money (M-Pesa / Airtel Money / Mixx by Yas)' : selected?.detail}</p>
+      </fieldset>
+      {error && <ErrorMessage text={error} />}
+      <div className={`${panel} space-y-4`}><h2 className="font-extrabold">Risiti</h2><Totals subtotal={subtotal} fee={fee} />
+        <button className={`${primary} min-h-14 w-full text-base disabled:opacity-60`} disabled={authLoading || submitting}>
+          <Lock size={17} />{submitting ? 'Inatuma oda...' : draft.method === 'mobile' ? 'Lipa salama' : 'Weka Oda'}
+        </button>
+      </div>
+    </form>}
+  </div>;
+}
+
+const dateFmt = new Intl.DateTimeFormat('sw-TZ', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Dar_es_Salaam' });
+
+const progressSteps = ['Inapokelewa', 'Inaandaliwa', 'Njiani', 'Imefika'] as const;
+function stageIndexOf(status: OrderStatus): number {
+  switch (status) {
+    case 'PENDING': return 0;
+    case 'ACCEPTED': return 1;
+    case 'PREPARING': return 2;
+    case 'READY': return 3;
+    case 'ASSIGNED':
+    case 'PICKED_UP': return 4;
+    case 'OUT_FOR_DELIVERY': return 5;
+    case 'DELIVERED': return 6;
+    default: return 0;
+  }
+}
+const progressOf = (stage: number) => stage <= 1 ? 0 : stage <= 3 ? 1 : stage <= 5 ? 2 : 3;
+
+function paymentLabel(status: PaymentStatus): { text: string; tone: 'success' | 'error' | 'neutral' } {
+  switch (status) {
+    case 'PAID': return { text: 'Imelipwa', tone: 'success' };
+    case 'PENDING_CONFIRMATION': return { text: 'Inasubiri uthibitisho', tone: 'neutral' };
+    case 'REFUNDED': return { text: 'Imerudishwa', tone: 'error' };
+    default: return { text: 'Haijalipwa', tone: 'neutral' };
+  }
+}
+
+function ActiveCard({ order }: { order: CustomerOrder }) {
+  const { campus } = useCustomer();
+  const { restaurantOf } = useCatalog();
+  const [details, setDetails] = useState(false);
+  const localVendor = restaurantOf(order.vendor.slug) ?? restaurantOf(order.vendor.id);
+  const cancelled = order.status === 'CANCELLED' || order.status === 'REJECTED';
+  const stage = stageIndexOf(order.status);
+  const completed = order.status === 'DELIVERED';
+  const methodName = order.paymentMethod === 'MOBILE_MONEY' ? 'Mobile Money' : 'Cash on Delivery';
+
+  return <section className={`${panel} space-y-4`} aria-label="Oda inayoendelea">
+    <div className="flex items-center gap-3">
+      {localVendor && <FoodPhoto src={localVendor.image} className="size-12 shrink-0 rounded-full" alt="" />}
+      <div className="min-w-0 flex-1">
+        <h2 className="break-words text-lg font-extrabold leading-tight">{order.vendor.name}</h2>
+        {localVendor && <RatingValue value={localVendor.rating} count={localVendor.ratings} />}
+      </div>
+      {cancelled ? <StatusPill tone="error">{orderStatusLabel(order.status)}</StatusPill>
+        : order.status === 'PENDING' ? <StatusPill tone="neutral">Inasubiri</StatusPill>
+        : <StatusPill>{orderStatusLabel(order.status)}</StatusPill>}
+    </div>
+    <p className="inline-flex rounded-full bg-background px-3 py-1 text-sm font-bold">{order.orderRef}</p>
+
+    {!cancelled && order.systemNotice && order.status === 'READY' && (
+      <div role="status" className="rounded-2xl border border-warning/60 bg-warning/20 px-4 py-3 text-xs font-semibold text-text">
+        {order.systemNotice}
+      </div>
+    )}
+
+    {!cancelled && order.deliveryCode && (
+      <div className="space-y-3 rounded-2xl border border-brand-gold/50 bg-brand-gold/10 px-4 py-3">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 text-xs font-bold text-text">
+              <KeyRound size={15} className="text-brand-primary" /> Namba ya Makabidhiano (Delivery Code)
+            </p>
+            <p className="mt-0.5 text-xs text-muted">Onyesha QR au namba hii kwa Delivery Agent akifikisha chakula chako.</p>
+          </div>
+          <span className="shrink-0 rounded-xl bg-brand-secondary px-3 py-1.5 font-mono text-xl font-black tracking-widest text-surface">
+            {order.deliveryCode}
+          </span>
+        </div>
+        <div className="flex justify-center">
+          <div className="rounded-xl border border-border bg-surface p-2 shadow-sm">
+            <QrMatrix value={`ODA:DELIVERY:${order.orderRef}:${order.deliveryCode}`} className="size-28" />
+          </div>
+        </div>
+      </div>
+    )}
+
+    <RouteMini from={localVendor?.point ?? campus} to={campus} />
+
+    {!cancelled && <div className="flex items-center gap-3" aria-live="polite">
+      <span className="grid size-11 place-items-center rounded-full bg-brand-secondary text-surface">{completed ? <Check size={22} /> : <Clock3 size={22} />}</span>
+      <div>
+        <p className="text-xs font-semibold text-muted">{completed ? 'Hali' : 'Hatua ya sasa'}</p>
+        <p className="text-2xl font-black leading-tight">{orderStatusLabel(order.status)}</p>
+      </div>
+    </div>}
+
+    {!cancelled && <div className="space-y-1.5">
+      <div className="flex gap-1.5" role="progressbar" aria-label="Maendeleo ya oda" aria-valuemin={1} aria-valuemax={4} aria-valuenow={progressOf(stage) + 1} aria-valuetext={progressSteps[progressOf(stage)]}>
+        {progressSteps.map((label, index) => <span key={label} className={`h-1.5 flex-1 rounded-full ${index <= progressOf(stage) ? 'bg-success' : 'bg-border'}`} />)}
+      </div>
+      <ol className="flex gap-1.5">{progressSteps.map((label, index) => <li key={label} className={`flex-1 text-center text-xs ${index === progressOf(stage) ? 'font-extrabold text-brand-leaf' : 'text-muted'}`}>{label}</li>)}</ol>
+    </div>}
+
+    <p className="flex items-center gap-2 rounded-xl bg-background px-3 py-2 text-xs text-muted">
+      <ShieldCheck size={16} className="shrink-0 text-brand-secondary" />
+      Kwa usalama wa namba yako, mawasiliano ya moja kwa moja yamefichwa. Tumia Delivery Code wakati wa makabidhiano.
+    </p>
+
+    <div className="rounded-2xl border border-border">
+      <button type="button" onClick={() => setDetails(!details)} aria-expanded={details} aria-controls={`delivery-${order.orderRef}`} className="flex min-h-14 w-full items-center justify-between gap-3 px-3 py-2 text-left">
+        <span className="min-w-0"><span className="block text-xs text-muted">Maelezo ya ufikishaji</span><span className="block truncate text-sm font-bold">{order.deliveryLandmark}</span></span>
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-background"><ChevronDown size={18} className={details ? 'rotate-180' : ''} /></span>
+      </button>
+      {details && <dl id={`delivery-${order.orderRef}`} className="space-y-2 border-t border-border px-3 py-3 text-sm">
+        <div className="flex justify-between gap-3"><dt className="text-muted">Eneo</dt><dd className="text-right font-semibold">{order.zone.name}</dd></div>
+        <div className="flex justify-between gap-3"><dt className="text-muted">Mahali</dt><dd className="text-right font-semibold">{order.deliveryLandmark}</dd></div>
+        <div className="flex justify-between gap-3"><dt className="text-muted">Maelekezo</dt><dd className="text-right font-semibold">{order.customerNote || 'Hakuna'}</dd></div>
+        <div className="flex justify-between gap-3"><dt className="text-muted">Malipo</dt><dd className="text-right font-semibold">{methodName}</dd></div>
+      </dl>}
+    </div>
+  </section>;
+}
+
+export function Orders() {
+  const { orders, ordersLoading, ordersError, refreshOrders, active, user } = useCustomer();
+  const [filter, setFilter] = useState<'all' | 'active' | 'past'>('all');
+  const visible = orders.filter(order => {
+    const isActive = isOrderActive(order.status);
+    return filter === 'all' || (filter === 'active' ? isActive : !isActive);
+  });
+  return <div className="space-y-4">
+    <Title title="Oda" description="Fuatilia oda inayoendelea au angalia historia yako." />
+    {!user ? (
+      <Empty title="Ingia kuona oda zako" detail="Ingia kwenye akaunti yako ili kufuatilia oda na historia." action={<Link to="/ingia" className={primary}>Ingia</Link>} />
+    ) : ordersLoading && !orders.length ? (
+      <Skeleton label="Inapakia oda zako" />
+    ) : (
+      <>
+        {ordersError && <div className="space-y-2"><ErrorMessage text={ordersError} /><button type="button" onClick={() => void refreshOrders(false)} className={secondary}>Jaribu tena</button></div>}
+        {active && <><ActiveCard order={active} /><Link to={`/oda/${active.orderRef}`} className={`${secondary} w-full`}>Angalia hatua zote <ChevronRight size={17} /></Link></>}
+        <h2 className="pt-2 text-lg font-extrabold">Historia</h2>
+        <div className="no-scrollbar flex gap-2 overflow-x-auto" role="group" aria-label="Chuja oda">
+          {([['all', 'Zote'], ['active', 'Zinazoendelea'], ['past', 'Zilizokamilika']] as const).map(([value, label]) => <button key={value}
+            className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-bold ${filter === value ? 'bg-brand-secondary text-surface' : 'border border-border bg-surface'}`} onClick={() => setFilter(value)} aria-pressed={filter === value}>{label}</button>)}
+        </div>
+        {visible.length ? visible.map(order => {
+          const cancelled = order.status === 'CANCELLED' || order.status === 'REJECTED';
+          return <Link to={`/oda/${order.orderRef}`} key={order.id} className={`${panel} flex items-center justify-between gap-3`}>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-brand-primary">{order.orderRef}</p>
+              <h3 className="mt-1 font-extrabold">{order.vendor.name}</h3>
+              <p className="mt-1 text-sm text-muted">{dateFmt.format(new Date(order.createdAt))}</p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <div className="space-y-1.5 text-right">
+                <StatusPill tone={cancelled ? 'error' : 'success'}>{orderStatusLabel(order.status)}</StatusPill>
+                <p className="text-sm font-bold">{tzs(order.totalTzs)}</p>
+              </div>
+              <ChevronRight size={18} />
+            </div>
+          </Link>;
+        }) : <Empty title="Hakuna oda hapa" detail="Oda zako zitaonekana hapa baada ya kuweka oda." action={<Link to="/" className={primary}>Angalia migahawa</Link>} />}
+      </>
+    )}
+  </div>;
+}
+
+export function Tracking() {
+  const { ref } = useParams();
+  const { orders, cancelOrder, user } = useCustomer();
+  const [liveOrder, setLiveOrder] = useState<CustomerOrder | null>(() => orders.find(entry => entry.orderRef === ref || entry.id === ref) ?? null);
+  const [loading, setLoading] = useState(() => !liveOrder);
+  const [error, setError] = useState('');
+  const [confirm, setConfirm] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [rating, setRating] = useState(0);
+  const [review, setReview] = useState('');
+  const [reviewing, setReviewing] = useState(false);
+  const [sent, setSent] = useState(false);
+
+  useEffect(() => {
+    if (!ref || !user) return;
+    let active = true;
+    const fetchOne = async (silent: boolean) => {
+      if (!silent) setLoading(true);
+      try {
+        const data = await api.getOrder(ref);
+        if (active) { setLiveOrder(data); setError(''); }
+      } catch (cause) {
+        if (active && !silent) setError(cause instanceof Error ? cause.message : 'Oda haikupatikana.');
+      } finally {
+        if (active && !silent) setLoading(false);
+      }
+    };
+    void fetchOne(Boolean(liveOrder));
+    const timer = window.setInterval(() => { void fetchOne(true); }, 7_000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [ref, user]);
+
+  const order = liveOrder ?? orders.find(entry => entry.orderRef === ref || entry.id === ref) ?? null;
+
+  if (!user) {
+    return <Empty title="Ingia kufuatilia oda" detail="Tafadhali ingia kwenye akaunti yako kuona oda hii." action={<Link className={primary} to="/ingia">Ingia</Link>} />;
+  }
+  if (loading && !order) {
+    return <div className="space-y-4"><Back to="/oda" label="Oda" /><Skeleton label="Inapakia oda" /></div>;
+  }
+  if (!order) {
+    return <div className="space-y-4">
+      <Back to="/oda" label="Oda" />
+      {error && <ErrorMessage text={error} />}
+      <Empty title="Oda haipatikani" detail="Angalia namba ya oda au rudi kwenye oda zako." action={<Link className={primary} to="/oda">Oda zangu</Link>} />
+    </div>;
+  }
+
+  const cancelled = order.status === 'CANCELLED' || order.status === 'REJECTED';
+  const stage = stageIndexOf(order.status);
+  const completed = order.status === 'DELIVERED';
+  const canShowCancel = order.status === 'PENDING' || order.status === 'ACCEPTED' || order.status === 'PREPARING' || order.status === 'READY';
+  const showReviewPrompt = completed && !order.review && !sent;
+  const payBadge = cancelled ? { text: 'Malipo yameghairiwa', tone: 'error' as const } : paymentLabel(order.paymentStatus);
+  const methodName = order.paymentMethod === 'MOBILE_MONEY' ? 'Mobile Money' : 'Cash on Delivery';
+
+  async function doCancel() {
+    if (!order) return;
+    setCancelling(true);
+    setError('');
+    try {
+      const updated = await cancelOrder(order.orderRef);
+      setLiveOrder(updated);
+      setConfirm(false);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Imeshindikana kughairi oda.');
+    } finally {
+      setCancelling(false);
+    }
+  }
+
+  async function doSubmitReview() {
+    if (!order || !rating) return;
+    setReviewing(true);
+    setError('');
+    try {
+      const res = await api.submitReview(order.orderRef, {
+        rating,
+        ...(review.trim() ? { comment: review.trim() } : {}),
+      });
+      setLiveOrder({ ...order, review: res.review });
+      setSent(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Imeshindikana kutuma tathmini.');
+    } finally {
+      setReviewing(false);
+    }
+  }
+
+  return <div className="space-y-4">
+    <Back to="/oda" label="Oda" /><Title title={`Oda ${order.orderRef}`} description={order.vendor.name} />
+    {error && <ErrorMessage text={error} />}
+    <ActiveCard order={order} />
+    <section className={panel} aria-labelledby="timeline-heading">
+      <h2 id="timeline-heading" className="mb-4 font-extrabold">Hatua za oda</h2>
+      <ol>
+        {timeline.map((step, index) => {
+          const isCurrent = !cancelled && index === stage;
+          const isDone = !cancelled && index < stage;
+          return <li key={step.title} aria-current={isCurrent ? 'step' : undefined} className="relative flex min-h-14 gap-3 pb-2">
+            {index < timeline.length - 1 && <span className={`absolute left-[13px] top-7 h-[calc(100%-1.75rem)] w-0.5 ${isDone ? 'bg-success' : 'bg-border'}`} />}
+            <span className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold ${isDone ? 'bg-success text-surface' : isCurrent ? 'bg-brand-primary text-surface' : 'bg-background text-text ring-1 ring-inset ring-border'}`}>{isDone ? <Check size={15} /> : index + 1}</span>
+            <div><p className="text-sm font-bold">{step.title}</p><p className="text-sm text-muted">{step.label}</p></div>
+          </li>;
+        })}
+      </ol>
+    </section>
+    <section className={`${panel} space-y-3`} aria-label="Risiti ya oda">
+      <h2 className="font-extrabold">Risiti</h2>
+      {order.items.map(line => <p key={line.id} className="flex justify-between gap-3 text-sm"><span>{line.quantity} × {line.nameSnapshot}</span><strong>{tzs(line.lineTotalTzs)}</strong></p>)}
+      <div className="border-t border-dashed border-border pt-3"><Totals subtotal={order.foodSubtotalTzs} fee={order.deliveryFeeTzs} /></div>
+      <p className="flex flex-wrap items-center gap-2 text-sm">
+        <Wallet size={18} className="shrink-0 text-brand-secondary" />
+        <span className="rounded-full bg-background px-2.5 py-0.5 font-bold">{methodName}</span>
+        <StatusPill tone={payBadge.tone}>{payBadge.text}</StatusPill>
+      </p>
+      <p className="flex gap-2 text-sm"><MapPin size={18} className="shrink-0 text-brand-primary" />{order.deliveryLandmark} ({order.zone.name})</p>
+      {order.customerNote && <p className="text-sm text-muted">Maelekezo: {order.customerNote}</p>}
+    </section>
+    {(showReviewPrompt || sent || Boolean(order.review)) && completed && !cancelled && (
+      <section className={`${panel} space-y-3 ${order.isFirstDeliveredOrder && showReviewPrompt ? 'border-brand-gold ring-2 ring-brand-gold/30' : ''}`} aria-label="Tathmini">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-extrabold">Tathmini oda</h2>
+          {order.isFirstDeliveredOrder && showReviewPrompt && (
+            <span className="rounded-full bg-brand-gold px-2.5 py-0.5 text-[11px] font-bold text-text">Oda yako ya kwanza!</span>
+          )}
+        </div>
+        {sent || order.review ? (
+          <p className="text-sm font-semibold text-brand-leaf" role="status">
+            Asante kwa tathmini yako ({order.review?.rating ?? rating} ★)!
+          </p>
+        ) : (
+          <>
+            <p className="text-xs text-muted">Tathmini yako inasaidia kuinua ubora wa migahawa na wasafirishaji bora.</p>
+            <StarRating value={rating} onChange={setRating} />
+            <textarea className={field} rows={2} value={review} onChange={event => setReview(event.target.value)} placeholder="Andika maoni yako (hiari)" maxLength={300} aria-label="Maoni yako" />
+            <button type="button" className={`${primary} w-full disabled:opacity-50`} disabled={!rating || reviewing} onClick={() => void doSubmitReview()}>
+              {reviewing ? 'Inatuma...' : 'Tuma tathmini'}
+            </button>
+          </>
+        )}
+      </section>
+    )}
+    {canShowCancel && (
+      <>
+        <button className={`${secondary} w-full`} onClick={() => setConfirm(!confirm)} aria-expanded={confirm}><X size={17} />Ghairi Oda</button>
+        {confirm && <div className={`${panel} space-y-3`} role="group" aria-label="Thibitisha kughairi oda">
+          <p className="text-sm">Una uhakika ungependa kughairi {order.orderRef}?</p>
+          <div className="flex flex-wrap gap-2">
+            <button disabled={cancelling} className={`${secondary} border-error/40`} onClick={() => void doCancel()}>{cancelling ? 'Inaghairi...' : 'Ndiyo, ghairi oda'}</button>
+            <button className={secondary} onClick={() => setConfirm(false)}>Endelea na oda</button>
+          </div>
+        </div>}
+      </>
+    )}
+  </div>;
+}

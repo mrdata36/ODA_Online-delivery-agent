@@ -191,19 +191,22 @@ export function RestaurantPage() {
           const price = priceOf(item);
           const photoSrc = item.image || restaurant.image;
           const isUnavailable = item.unavailable;
-          return <article key={item.id} className="overflow-hidden rounded-2xl border border-border/60 bg-surface shadow-md shadow-text/5">
+          return <article key={item.id} className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border/60 bg-surface shadow-md shadow-text/5">
             <div className="relative">
               <FoodPhoto src={photoSrc} className={`aspect-[4/3] w-full ${photoPositions[index % photoPositions.length]} ${isUnavailable ? 'grayscale' : ''}`} alt="" />
-              {discount > 0 && <span className="absolute left-2 top-2 rounded-md bg-error px-1.5 py-0.5 text-xs font-bold text-surface">-{discount}%</span>}
+              {discount > 0 && <span className="absolute left-2 top-2 z-10 whitespace-nowrap rounded-lg bg-brand-primary px-2 py-0.5 text-[11px] font-extrabold text-surface shadow-sm">-{discount}%</span>}
               {isUnavailable ? <span className="absolute inset-0 grid place-items-center bg-surface/70"><span className="rounded-full bg-text px-3 py-1 text-xs font-bold text-surface">Kimeisha</span></span>
                 : <button type="button" aria-label={`Ongeza ${item.name}`} onClick={() => add(item)} className="absolute bottom-2 right-2 grid size-11 place-items-center rounded-full bg-surface shadow-lg shadow-text/25">
                   {quantity ? <span className="text-sm font-black text-brand-primary">{quantity}</span> : <Plus size={22} />}
                 </button>}
             </div>
-            <div className="space-y-1 p-3">
-              <p className="flex flex-wrap items-baseline gap-x-1.5"><span className={`text-base font-extrabold ${discount > 0 ? 'text-brand-primary' : ''}`}>{tzs(price)}</span>{discount > 0 && <s className="text-xs text-muted">{tzs(basePrice)}</s>}</p>
-              <h3 className="text-sm font-bold leading-snug">{item.name}</h3>
-              <p className="line-clamp-2 text-xs text-muted">{item.description}</p>
+            <div className="flex min-w-0 flex-1 flex-col gap-1 p-2.5">
+              <p className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                <span className={`whitespace-nowrap text-sm font-extrabold tabular-nums ${discount > 0 ? 'text-brand-primary' : 'text-text'}`}>{tzs(price)}</span>
+                {discount > 0 && <s className="whitespace-nowrap text-xs font-medium tabular-nums text-muted">{tzs(basePrice)}</s>}
+              </p>
+              <h3 className="break-words text-sm font-bold leading-snug">{item.name}</h3>
+              {item.description && <p className="line-clamp-2 break-words text-xs text-muted">{item.description}</p>}
             </div>
           </article>;
         })}
