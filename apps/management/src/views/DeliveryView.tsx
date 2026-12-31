@@ -1,6 +1,7 @@
 import { AlertTriangle, ArrowUpRight, Bike, CheckCircle2, KeyRound, MapPin, PackageCheck, Phone, Power, QrCode, XCircle } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { AgentWalletHeader } from '../components/AgentWalletHeader';
+import { ConfirmReasonDialog } from '../components/ConfirmReasonDialog';
 import { EarningsDashboard } from '../components/EarningsDashboard';
 import { MapModal } from '../components/MapModal';
 import { OrderAgeBadge } from '../components/OrderAgeBadge';
@@ -34,6 +35,7 @@ export function DeliveryView({
   const [mapOrder, setMapOrder] = useState<DeliveryOrder | null>(null);
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
   const [confirmRejectId, setConfirmRejectId] = useState<string | null>(null);
+  const [confirmRejectBusy, setConfirmRejectBusy] = useState(false);
   const [arrivedIds, setArrivedIds] = useState<string[]>([]);
   const [scanDeliveryId, setScanDeliveryId] = useState<string | null>(null);
   const [hasActiveOrder, setHasActiveOrder] = useState(false);
@@ -201,37 +203,13 @@ export function DeliveryView({
                         <CheckCircle2 size={15} aria-hidden="true" /> Nimefika Mgahawani
                       </button>
 
-                      {confirmRejectId === order.id ? (
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setConfirmRejectId(null);
-                              void api.deliveryReject(order.id)
-                                .then(() => { notify('Oda imeachiwa na kurudishwa READY.'); return load(); })
-                                .catch(e => setError(e instanceof Error ? e.message : 'Hitilafu'));
-                            }}
-                            className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-error px-2 text-xs font-bold text-surface"
-                          >
-                            Thibitisha
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmRejectId(null)}
-                            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border px-2.5 text-xs font-bold text-text-secondary"
-                          >
-                            Hapana
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setConfirmRejectId(order.id)}
-                          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-error/40 bg-surface px-3 text-xs font-bold text-error hover:bg-error/10"
-                        >
-                          <XCircle size={15} aria-hidden="true" /> Kataa / Achia Oda
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => setConfirmRejectId(order.id)}
+                        className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-error/40 bg-surface px-3 text-xs font-bold text-error hover:bg-error/10"
+                      >
+                        <XCircle size={15} aria-hidden="true" /> Kataa / Achia Oda
+                      </button>
                     </div>
                   </div>
                 )}
@@ -350,6 +328,31 @@ export function DeliveryView({
             notify(`Delivery Code ${code} imesomwa! Thibitisha kufika.`);
           }}
           onClose={() => setScanDeliveryId(null)}
+        />
+      )}
+
+      {confirmRejectId && (
+        <ConfirmReasonDialog
+          title="Kataa / Achia Oda"
+          description="Oda hii itarudishwa kwenye hali ya READY ili msafirishaji mwingine aweze kuichukua."
+          confirmLabel="Thibitisha Achia"
+          reasonPlaceholder="Mfano: Pikipiki imepata hitilafu au niko mbali"
+          reasonRequired
+          busy={confirmRejectBusy}
+          onClose={() => setConfirmRejectId(null)}
+          onConfirm={async () => {
+            setConfirmRejectBusy(true);
+            try {
+              await api.deliveryReject(confirmRejectId);
+              notify('Oda imeachiwa na kurudishwa READY.');
+              setConfirmRejectId(null);
+              await load();
+            } catch (e) {
+              setError(e instanceof Error ? e.message : 'Hitilafu');
+            } finally {
+              setConfirmRejectBusy(false);
+            }
+          }}
         />
       )}
 

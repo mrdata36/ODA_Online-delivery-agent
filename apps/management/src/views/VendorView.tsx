@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { AgentWalletHeader } from '../components/AgentWalletHeader';
+import { ConfirmReasonDialog } from '../components/ConfirmReasonDialog';
 import { EarningsDashboard } from '../components/EarningsDashboard';
 import { OrderAgeBadge } from '../components/OrderAgeBadge';
 import { PayoutPinModal } from '../components/PayoutPinModal';
@@ -54,6 +55,12 @@ export function VendorView({
   const [pickupCodes, setPickupCodes] = useState<Record<string, string>>({});
   const [scanOrderId, setScanOrderId] = useState<string | null>(null);
   const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<
+    | { kind: 'reject-order'; id: string; label: string }
+    | { kind: 'delete-item'; id: string; label: string }
+    | null
+  >(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
 
   // Add form state
   const [newPrice, setNewPrice] = useState('');
@@ -385,7 +392,7 @@ export function VendorView({
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <button type="button" onClick={() => void act(() => api.vendorAccept(order.id, prepTimes[order.id] ?? 20), `${order.orderRef} imekubaliwa.`)} className="min-h-11 rounded-xl bg-brand-green text-sm font-bold text-surface">Kubali</button>
-                      <button type="button" onClick={() => void act(() => api.vendorReject(order.id), `${order.orderRef} imekataliwa.`)} className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl border border-error/40 text-sm font-bold text-error"><X size={16} /> Kataa</button>
+                      <button type="button" onClick={() => setConfirmAction({ kind: 'reject-order', id: order.id, label: order.orderRef })} className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl border border-error/40 text-sm font-bold text-error"><X size={16} /> Kataa</button>
                     </div>
                   </div>
                 )}
@@ -576,7 +583,7 @@ export function VendorView({
                       <button type="button" onClick={() => void act(() => api.vendorUpdateMenuItem(item.id, { isAvailable: !item.isAvailable }), `${item.name} imesasishwa.`)} className={`min-h-8 rounded-full px-3 text-xs font-bold ${item.isAvailable ? 'bg-brand-green text-surface' : 'border border-border text-muted'}`}>
                         {item.isAvailable ? 'Wazi' : 'Imeisha'}
                       </button>
-                      <button type="button" aria-label="Futa" onClick={() => void act(() => api.vendorDeleteMenuItem(item.id), `${item.name} imefutwa.`)} className="grid size-8 place-items-center rounded-full border border-error/30 text-error">
+                      <button type="button" aria-label={`Futa ${item.name}`} onClick={() => setConfirmAction({ kind: 'delete-item', id: item.id, label: item.name })} className="grid size-8 place-items-center rounded-full border border-error/30 text-error">
                         <Trash2 size={14} />
                       </button>
                     </div>
@@ -676,6 +683,34 @@ export function VendorView({
             void act(() => api.vendorHandoff(scanOrderId, code), 'Pickup Code imethibitishwa!');
           }}
           onClose={() => setScanOrderId(null)}
+        />
+      )}
+
+      {confirmAction && (
+        <ConfirmReasonDialog
+          title={confirmAction.kind === 'reject-order' ? `Kataa Oda ${confirmAction.label}` : `Futa "${confirmAction.label}"`}
+          description={
+            confirmAction.kind === 'reject-order'
+              ? 'Eleza sababu ya kukataa oda hii ili mteja na Admin wapate taarifa sahihi.'
+              : 'Bidhaa hii itaondolewa kwenye menyu yako. Weka sababu ya kuifuta.'
+          }
+          confirmLabel={confirmAction.kind === 'reject-order' ? 'Thibitisha Kataa' : 'Thibitisha Futa'}
+          reasonRequired={confirmAction.kind === 'reject-order'}
+          busy={confirmBusy}
+          onClose={() => setConfirmAction(null)}
+          onConfirm={async reason => {
+            setConfirmBusy(true);
+            try {
+              if (confirmAction.kind === 'reject-order') {
+                await act(() => api.vendorReject(confirmAction.id, reason), `${confirmAction.label} imekataliwa.`);
+              } else {
+                await act(() => api.vendorDeleteMenuItem(confirmAction.id), `${confirmAction.label} imefutwa.`);
+              }
+              setConfirmAction(null);
+            } finally {
+              setConfirmBusy(false);
+            }
+          }}
         />
       )}
 

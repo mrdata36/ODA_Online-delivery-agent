@@ -3,6 +3,7 @@ import {
   Download, MapPin, ShieldAlert, Trash2, TrendingUp, UserPlus, Users, Wallet, XCircle,
 } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { ConfirmReasonDialog } from '../components/ConfirmReasonDialog';
 import { OrderAgeBadge } from '../components/OrderAgeBadge';
 import { AreaChartCard, EmptyStatePanel, exportCsv, fmtDate, KpiCard, StatusPill, tzs } from '../components/Widgets';
 import {
@@ -47,14 +48,18 @@ export function AdminView({
   const [error, setError] = useState('');
 
   const [assignPick, setAssignPick] = useState<Record<string, string>>({});
-  const [cancelReason, setCancelReason] = useState<Record<string, string>>({});
-  const [cancelOpen, setCancelOpen] = useState<string | null>(null);
   const [payRef, setPayRef] = useState<Record<string, string>>({});
-  const [voidReason, setVoidReason] = useState<Record<string, string>>({});
   const [paidNote, setPaidNote] = useState<Record<string, string>>({});
-  const [rejectTarget, setRejectTarget] = useState<string | null>(null);
   const [ticketNote, setTicketNote] = useState<Record<string, string>>({});
   const [zoneFeeEdit, setZoneFeeEdit] = useState<Record<string, string>>({});
+  const [confirmAction, setConfirmAction] = useState<
+    | { kind: 'cancel-order'; id: string; label: string }
+    | { kind: 'reject-payout'; id: string; label: string }
+    | { kind: 'void-commission'; id: string; label: string }
+    | { kind: 'remove-admin'; id: string; label: string }
+    | null
+  >(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
 
   const loadAll = useCallback(async () => {
     try {
@@ -378,36 +383,13 @@ export function AdminView({
                     </button>
                   ))}
                   {order.allowedNextStatuses.includes('CANCELLED') && (
-                    cancelOpen === order.id ? (
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <input
-                          value={cancelReason[order.id] ?? ''}
-                          onChange={e => setCancelReason(p => ({ ...p, [order.id]: e.target.value }))}
-                          placeholder="Sababu ya kughairi"
-                          className="min-h-8 rounded-full border border-border bg-app-bg px-3 text-xs text-text"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const note = cancelReason[order.id] || 'Cancelled by admin';
-                            setCancelOpen(null);
-                            void act(() => api.updateOrderStatus(order.id, 'CANCELLED', note), `${order.orderRef} imeghairiwa.`);
-                          }}
-                          className="min-h-8 rounded-full bg-error px-3 text-xs font-bold text-surface"
-                        >
-                          Thibitisha Ghairi
-                        </button>
-                        <button type="button" onClick={() => setCancelOpen(null)} className="min-h-8 rounded-full border border-border px-2.5 text-xs font-bold text-text-secondary">Hapana</button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setCancelOpen(order.id)}
-                        className="min-h-8 rounded-full border border-error/40 px-3 text-xs font-bold text-error hover:bg-error/10"
-                      >
-                        Ghairi
-                      </button>
-                    )
+                    <button
+                      type="button"
+                      onClick={() => setConfirmAction({ kind: 'cancel-order', id: order.id, label: order.orderRef })}
+                      className="min-h-8 rounded-full border border-error/40 px-3 text-xs font-bold text-error hover:bg-error/10"
+                    >
+                      Ghairi
+                    </button>
                   )}
                 </div>
               </div>
@@ -633,9 +615,13 @@ export function AdminView({
                     </>
                   )}
                   {(p.status === 'REQUESTED' || p.status === 'APPROVED') && (
-                    rejectTarget === p.id
-                      ? <button type="button" onClick={() => { setRejectTarget(null); void act(() => api.updatePayout(p.id, 'REJECTED'), 'Payout imekataliwa.'); }} className="min-h-8 rounded-full bg-error px-3 text-xs font-bold text-surface">Thibitisha Kataa</button>
-                      : <button type="button" onClick={() => setRejectTarget(p.id)} className="inline-flex min-h-8 items-center gap-1 rounded-full border border-error/40 px-3 text-xs font-bold text-error"><XCircle size={13} /> Kataa</button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmAction({ kind: 'reject-payout', id: p.id, label: `${tzs(p.amountTzs)} (${p.agent.fullName})` })}
+                      className="inline-flex min-h-8 items-center gap-1 rounded-full border border-error/40 px-3 text-xs font-bold text-error hover:bg-error/10"
+                    >
+                      <XCircle size={13} /> Kataa
+                    </button>
                   )}
                 </div>
               </div>
@@ -654,10 +640,13 @@ export function AdminView({
                 <div className="flex items-center gap-2">
                   <StatusPill status={c.status} />
                   {c.status !== 'VOIDED' && c.status !== 'PAID' && (
-                    <>
-                      <input value={voidReason[c.id] ?? ''} onChange={e => setVoidReason(v => ({ ...v, [c.id]: e.target.value }))} placeholder="Sababu" className="min-h-8 w-28 rounded-full border border-border bg-app-bg px-2 text-xs text-text" />
-                      <button type="button" onClick={() => void act(() => api.voidCommission(c.id, voidReason[c.id] || 'Dispute'), 'Kamisheni imewekwa VOIDED.')} className="min-h-8 rounded-full border border-error/40 px-2.5 font-bold text-error">Futa (VOIDED)</button>
-                    </>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmAction({ kind: 'void-commission', id: c.id, label: `${c.orderRef} (${tzs(c.amountTzs)})` })}
+                      className="min-h-8 rounded-full border border-error/40 px-2.5 font-bold text-error hover:bg-error/10"
+                    >
+                      Futa (VOIDED)
+                    </button>
                   )}
                 </div>
               </div>
@@ -826,7 +815,7 @@ export function AdminView({
                     </select>
                     <button
                       type="button"
-                      onClick={() => void act(() => api.removeAdmin(a.id), `${a.fullName} ameondolewa.`)}
+                      onClick={() => setConfirmAction({ kind: 'remove-admin', id: a.id, label: a.fullName })}
                       className="inline-flex min-h-8 items-center gap-1 rounded-full border border-error/40 px-3 text-xs font-bold text-error hover:bg-error/10"
                     >
                       <Trash2 size={13} /> Ondoa
@@ -849,6 +838,49 @@ export function AdminView({
             </div>
           </div>
         </div>
+      )}
+
+      {confirmAction && (
+        <ConfirmReasonDialog
+          title={
+            confirmAction.kind === 'cancel-order' ? `Ghairi Oda ${confirmAction.label}`
+              : confirmAction.kind === 'reject-payout' ? `Kataa Payout ${confirmAction.label}`
+                : confirmAction.kind === 'void-commission' ? `Futa Kamisheni ${confirmAction.label}`
+                  : `Ondoa Admin ${confirmAction.label}`
+          }
+          description={
+            confirmAction.kind === 'cancel-order' ? 'Oda hii itaghairiwa na mteja/vendor wataarifiwa.'
+              : confirmAction.kind === 'reject-payout' ? 'Fedha zitarudishwa kwenye salio la AVAILABLE la wakala.'
+                : confirmAction.kind === 'void-commission' ? 'Kamisheni hii itawekwa VOIDED na haitalipwa.'
+                  : 'Admin huyu atapoteza ufikiaji wa Management Portal.'
+          }
+          confirmLabel={
+            confirmAction.kind === 'cancel-order' ? 'Thibitisha Ghairi'
+              : confirmAction.kind === 'reject-payout' ? 'Thibitisha Kataa'
+                : confirmAction.kind === 'void-commission' ? 'Weka VOIDED'
+                  : 'Thibitisha Ondoa'
+          }
+          reasonRequired={confirmAction.kind !== 'remove-admin'}
+          busy={confirmBusy}
+          onClose={() => setConfirmAction(null)}
+          onConfirm={async reason => {
+            setConfirmBusy(true);
+            try {
+              if (confirmAction.kind === 'cancel-order') {
+                await act(() => api.updateOrderStatus(confirmAction.id, 'CANCELLED', reason), `${confirmAction.label} imeghairiwa.`);
+              } else if (confirmAction.kind === 'reject-payout') {
+                await act(() => api.updatePayout(confirmAction.id, 'REJECTED', reason), 'Payout imekataliwa.');
+              } else if (confirmAction.kind === 'void-commission') {
+                await act(() => api.voidCommission(confirmAction.id, reason), 'Kamisheni imewekwa VOIDED.');
+              } else {
+                await act(() => api.removeAdmin(confirmAction.id), `${confirmAction.label} ameondolewa.`);
+              }
+              setConfirmAction(null);
+            } finally {
+              setConfirmBusy(false);
+            }
+          }}
+        />
       )}
     </div>
   );
