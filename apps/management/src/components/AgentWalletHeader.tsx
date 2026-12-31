@@ -86,7 +86,7 @@ export function AgentWalletHeader({
               </button>
             )}
             {avatarUrl ? (
-              <img src={resolveMediaUrl(avatarUrl, api.apiUrl) ?? ''} alt={userName} className="size-10 shrink-0 rounded-full border-2 border-brand-gold object-cover" />
+              <img src={resolveMediaUrl(avatarUrl, api.apiUrl) ?? ''} alt={userName} loading="lazy" decoding="async" className="aspect-square size-10 shrink-0 rounded-full border-2 border-brand-gold object-cover" />
             ) : (
               <span className="grid size-10 shrink-0 place-items-center rounded-full border-2 border-brand-gold bg-surface/15 text-xs font-extrabold text-surface">
                 {initials}

@@ -237,7 +237,7 @@ export function PinPadScreen({
           {/* Centered avatar */}
           <div className="flex justify-center pt-1">
             {resolvedAvatar ? (
-              <img src={resolvedAvatar} alt={userName} className="size-20 rounded-full border-2 border-brand-gold object-cover shadow-card" />
+              <img src={resolvedAvatar} alt={userName} loading="lazy" decoding="async" className="aspect-square size-20 rounded-full border-2 border-brand-gold object-cover shadow-card" />
             ) : (
               <span className="grid size-20 place-items-center rounded-full border-2 border-brand-gold bg-brand-primary font-display text-2xl font-extrabold text-surface shadow-card">
                 {initials}

@@ -175,7 +175,7 @@ export function ReferralAgentPage() {
               </Link>
               <div className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-surface/20 ring-2 ring-warning">
                 {avatar ? (
-                  <img src={avatar} alt="" className="h-full w-full object-cover" />
+                  <img src={avatar} alt="" loading="lazy" decoding="async" className="aspect-square h-full w-full object-cover" />
                 ) : (
                   <UserRound size={20} className="text-surface" aria-hidden="true" />
                 )}

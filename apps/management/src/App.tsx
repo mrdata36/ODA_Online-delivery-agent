@@ -197,7 +197,7 @@ export default function App() {
         <div className="grid min-h-screen place-items-center bg-app-bg px-4 py-8">
         <div className="w-full max-w-sm space-y-5 rounded-3xl border border-border bg-surface p-7 shadow-card">
           <div className="space-y-2 text-center">
-            <img src="/logo.png" alt="ODA" className="mx-auto h-11 w-auto object-contain" />
+            <img src="/logo.png" alt="ODA" decoding="async" className="mx-auto aspect-square h-11 w-11 object-contain" />
             <h1 className="font-display text-2xl font-extrabold text-text">Ingia kwenye Dashibodi</h1>
             <p className="text-xs text-text-muted">Admin · Super Admin · Vendor · Delivery · Referral Agent</p>
           </div>
@@ -361,7 +361,7 @@ function AuthenticatedShell({
       <aside className="hidden w-64 shrink-0 flex-col justify-between border-r border-border bg-surface p-4 md:flex">
         <div className="space-y-6">
           <div className="flex flex-col items-start gap-2 px-1">
-            <img src="/logo.png" alt="ODA" className="h-11 w-auto object-contain" />
+            <img src="/logo.png" alt="ODA" decoding="async" className="aspect-square h-11 w-11 object-contain" />
             <span className="rounded-full bg-tint px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-brand-primary">
               {user.role}
             </span>
@@ -441,7 +441,7 @@ function AuthenticatedShell({
 
             <button type="button" onClick={() => setActiveTab('account')} className="flex items-center gap-2 rounded-full border border-border bg-surface py-1 pl-1 pr-3 hover:bg-tint">
               {user.avatarUrl ? (
-                <img src={resolveMediaUrl(user.avatarUrl, api.apiUrl) ?? ''} alt={user.fullName} className="size-8 rounded-full border border-brand-gold object-cover" />
+                <img src={resolveMediaUrl(user.avatarUrl, api.apiUrl) ?? ''} alt={user.fullName} loading="lazy" decoding="async" className="aspect-square size-8 rounded-full border border-brand-gold object-cover" />
               ) : (
                 <span className="grid size-11 place-items-center rounded-full border border-brand-gold bg-brand-primary text-xs font-bold text-surface">
                   {initials}
@@ -456,7 +456,7 @@ function AuthenticatedShell({
         {hasWalletHero ? null : hideMobileBanner ? (
           <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-border bg-surface px-4 py-2.5 md:hidden">
             <div className="flex min-w-0 items-center gap-2.5">
-              <img src="/logo.png" alt="ODA" className="h-8 w-auto shrink-0 object-contain" />
+              <img src="/logo.png" alt="ODA" decoding="async" className="aspect-square h-8 w-8 shrink-0 object-contain" />
               <span className="truncate font-display text-base font-extrabold text-text">{mobileTitle}</span>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
@@ -495,7 +495,7 @@ function AuthenticatedShell({
             <div className="relative z-10">
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center rounded-xl bg-surface/95 px-2 py-1 shadow-card">
-                  <img src="/logo.png" alt="ODA" className="h-7 w-auto object-contain" />
+                  <img src="/logo.png" alt="ODA" decoding="async" className="aspect-square h-7 w-7 object-contain" />
                 </span>
                 <div className="flex items-center gap-2">
                   <button
@@ -525,7 +525,7 @@ function AuthenticatedShell({
               <div className="mt-4 flex flex-col items-center text-center">
                 <button type="button" onClick={() => setActiveTab('account')} aria-label="Fungua Wasifu" className="rounded-full">
                   {user.avatarUrl ? (
-                    <img src={resolveMediaUrl(user.avatarUrl, api.apiUrl) ?? ''} alt={user.fullName} className="size-16 rounded-full border-2 border-brand-gold object-cover shadow-card" />
+                    <img src={resolveMediaUrl(user.avatarUrl, api.apiUrl) ?? ''} alt={user.fullName} loading="lazy" decoding="async" className="aspect-square size-16 rounded-full border-2 border-brand-gold object-cover shadow-card" />
                   ) : (
                     <span className="grid size-16 place-items-center rounded-full border-2 border-brand-gold bg-surface/15 font-display text-xl font-extrabold text-surface shadow-card">
                       {initials}

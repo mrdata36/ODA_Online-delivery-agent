@@ -160,7 +160,7 @@ export function AccountView({
           <div className="flex items-center gap-4">
             <div className="relative">
               {avatarUrl ? (
-                <img src={resolveMediaUrl(avatarUrl, api.apiUrl) ?? ''} alt={user.fullName} className="size-20 rounded-full border-2 border-brand-gold object-cover" />
+                <img src={resolveMediaUrl(avatarUrl, api.apiUrl) ?? ''} alt={user.fullName} loading="lazy" decoding="async" className="aspect-square size-20 rounded-full border-2 border-brand-gold object-cover" />
               ) : (
                 <span className="grid size-20 place-items-center rounded-full border-2 border-brand-gold bg-brand-primary font-display text-2xl font-extrabold text-surface">
                   {initials}

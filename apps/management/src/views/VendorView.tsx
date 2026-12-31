@@ -480,7 +480,8 @@ export function VendorView({
                     <img
                       src={newImagePreview ?? (resolveMediaUrl(newImage, api.apiUrl) ?? '')}
                       alt="Hakiki picha"
-                      className="h-full w-full object-cover"
+                      decoding="async"
+                      className="aspect-square h-full w-full object-cover"
                     />
                   ) : (
                     <span className="flex flex-col items-center gap-1 px-2 text-center text-[11px] font-bold">
@@ -555,7 +556,7 @@ export function VendorView({
                   <div className="flex items-start gap-3">
                     <label className="relative grid aspect-square size-16 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-xl border border-border bg-app-bg">
                       {item.imageUrl ? (
-                        <img src={resolveMediaUrl(item.imageUrl, api.apiUrl) ?? ''} alt={item.name} className="h-full w-full object-cover" />
+                        <img src={resolveMediaUrl(item.imageUrl, api.apiUrl) ?? ''} alt={item.name} loading="lazy" decoding="async" className="aspect-square h-full w-full object-cover" />
                       ) : (
                         <Utensils size={20} className="text-text-muted" aria-hidden="true" />
                       )}

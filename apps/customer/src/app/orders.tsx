@@ -301,7 +301,7 @@ function ActiveCard({ order }: { order: CustomerOrder }) {
 
   return <section className={`${panel} space-y-4`} aria-label="Oda inayoendelea">
     <div className="flex items-center gap-3">
-      {localVendor && <FoodPhoto src={localVendor.image} className="size-12 shrink-0 rounded-full" alt="" />}
+      {localVendor && <FoodPhoto src={localVendor.image} className="aspect-square size-12 shrink-0 rounded-full" alt="" />}
       <div className="min-w-0 flex-1">
         <h2 className="break-words text-lg font-extrabold leading-tight">{order.vendor.name}</h2>
         {localVendor && <RatingValue value={localVendor.rating} count={localVendor.ratings} />}

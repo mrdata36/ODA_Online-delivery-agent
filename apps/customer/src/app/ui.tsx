@@ -11,7 +11,7 @@ export const field = 'w-full min-h-11 rounded-xl border border-border bg-surface
 export const panel = 'rounded-2xl border border-border/60 bg-surface p-4 shadow-md shadow-text/5';
 
 export function Logo({ className = 'size-10' }: { className?: string }) {
-  return <img src="/logo.png" alt="ODA" className={`${className} shrink-0 rounded-xl object-contain`} />;
+  return <img src="/logo.png" alt="ODA" decoding="async" className={`${className} aspect-square shrink-0 rounded-xl object-contain`} />;
 }
 
 export function StatusPill({ children, tone = 'success' }: { children: ReactNode; tone?: 'success' | 'neutral' | 'error' }) {
@@ -34,7 +34,7 @@ export function StarRating({ value, onChange }: { value: number; onChange: (n: n
 export function FoodPhoto({ src, className = '', alt = '', eager = false }: { src?: string | null; className?: string; alt?: string; eager?: boolean }) {
   const [failed, setFailed] = useState(false);
   return failed || !src ? <div className={`grid place-items-center bg-brand-primary/10 text-text ${className}`} aria-label="Picha haipatikani"><ChefHat size={28} aria-hidden="true" /></div>
-    : <img src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} onError={() => setFailed(true)} className={`block object-cover ${className}`} />;
+    : <img src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" onError={() => setFailed(true)} className={`block object-cover ${className}`} />;
 }
 
 export function Back({ to, label }: { to: string; label: string }) {
@@ -120,7 +120,7 @@ export function RestaurantCard({ restaurant, fee, km, eta }: { restaurant: Resta
   const zoneLabel = restaurant.zoneName.trim();
   return <div className="relative">
     <Link to={`/mgahawa/${restaurant.id}`} className="flex items-center gap-3 rounded-2xl border border-border/60 bg-surface p-2.5 pr-12 shadow-sm shadow-text/5 active:bg-background">
-      <FoodPhoto src={restaurant.image} className={`size-16 shrink-0 rounded-xl ${restaurant.isOpen ? '' : 'grayscale'}`} alt="" />
+      <FoodPhoto src={restaurant.image} className={`aspect-square size-16 shrink-0 rounded-xl ${restaurant.isOpen ? '' : 'grayscale'}`} alt="" />
       <div className="min-w-0 flex-1 space-y-0.5">
         <div className="flex min-w-0 items-center gap-1.5">
           <h3 className="truncate text-base font-extrabold">{restaurant.name}</h3>

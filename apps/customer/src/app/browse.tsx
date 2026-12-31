@@ -171,7 +171,7 @@ export function RestaurantPage() {
     <Back to="/" label="Migahawa" />
     <section className="overflow-hidden rounded-2xl border border-border/60 bg-surface shadow-md shadow-text/5">
       <div className="relative">
-        <FoodPhoto key={restaurant.id} src={restaurant.image} alt="" className="h-40 w-full" eager />
+        <FoodPhoto key={restaurant.id} src={restaurant.image} alt="" className="aspect-[16/9] max-h-48 w-full" eager />
         <HeartButton id={restaurant.id} name={restaurant.name} className="absolute right-2 top-2 bg-surface shadow-md" />
       </div>
       <div className="space-y-2 p-4">
