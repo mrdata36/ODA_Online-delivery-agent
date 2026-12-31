@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { MobileNotificationBanner, NotificationsDrawer, useNotifications } from './components/NotificationsCenter';
-import { OfflineBanner } from './components/SystemBanners';
+import { OfflineBanner, PwaUpdatePrompt } from './components/SystemBanners';
 import { useShellMode } from './hooks/useShellMode';
 import {
   api, clearToken, consumeReturnTo, consumeSessionExpiredNotice, getToken,
@@ -155,6 +155,7 @@ export default function App() {
     return (
       <>
         <OfflineBanner />
+        <PwaUpdatePrompt />
         <div className="grid min-h-screen place-items-center bg-app-bg px-4 py-10">
           <div className="w-full max-w-md space-y-4 rounded-3xl border border-border bg-surface p-7 text-center shadow-card">
             <span className="mx-auto inline-flex rounded-full bg-brand-primary px-3 py-1 text-xs font-extrabold text-brand-gold">404</span>
@@ -181,6 +182,7 @@ export default function App() {
       return (
         <>
           <OfflineBanner />
+          <PwaUpdatePrompt />
           <Suspense fallback={<div className="grid min-h-screen place-items-center bg-app-bg text-sm text-text-muted">Inapakia…</div>}>
             <LandingPage onGoLogin={() => navigate('/login')} />
           </Suspense>
@@ -191,6 +193,7 @@ export default function App() {
     return (
       <>
         <OfflineBanner />
+        <PwaUpdatePrompt />
         <div className="grid min-h-screen place-items-center bg-app-bg px-4 py-8">
         <div className="w-full max-w-sm space-y-5 rounded-3xl border border-border bg-surface p-7 shadow-card">
           <div className="space-y-2 text-center">
@@ -253,6 +256,7 @@ export default function App() {
   return (
     <>
       <OfflineBanner />
+      <PwaUpdatePrompt />
       <AuthenticatedShell
         user={user}
         onUserUpdated={setUser}

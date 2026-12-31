@@ -4,7 +4,7 @@ import { createBrowserRouter, Link, NavLink, Outlet, RouterProvider, useLocation
 import { CatalogProvider } from './catalog';
 import { ErrorBoundary, RouteError } from './ErrorBoundary';
 import { CustomerProvider, useCustomer } from './state';
-import { OfflineBanner } from './SystemBanners';
+import { OfflineBanner, PwaUpdatePrompt } from './SystemBanners';
 import { Empty, Logo, primary, Skeleton } from './ui';
 import { Home, RestaurantPage } from './browse';
 import { Cart, Checkout, Orders, Tracking } from './orders';
@@ -76,7 +76,7 @@ function Splash() {
   </div>;
 }
 
-function Root() { return <CatalogProvider><CustomerProvider><Splash /><Shell /></CustomerProvider></CatalogProvider>; }
+function Root() { return <CatalogProvider><CustomerProvider><Splash /><PwaUpdatePrompt /><Shell /></CustomerProvider></CatalogProvider>; }
 function NotFound() {
   return <div className="space-y-3 py-6">
     <p className="mx-auto w-fit rounded-full bg-brand-secondary px-3 py-1 text-xs font-extrabold text-warning">404</p>
