@@ -1,5 +1,5 @@
-import { ArrowRight, Check, ChevronDown, ChevronRight, Clock3, KeyRound, Lock, MapPin, Minus, Plus, ShieldCheck, Wallet, X } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { ArrowRight, Check, ChevronDown, ChevronRight, Clock3, KeyRound, Loader2, Lock, MapPin, Minus, Plus, ShieldCheck, Wallet, X } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api, type CustomerOrder, type OrderStatus, type PaymentStatus } from '../lib/api';
 import { paymentOptions, priceOf, timeline } from '../lib/constants';
@@ -58,55 +58,109 @@ export function Cart() {
 }
 
 export function Checkout() {
-  const { cart, campus, subtotal, fee, draft, setDraft, placeOrder, user, authLoading } = useCustomer();
+  const { cart, count, restaurant, campus, subtotal, fee, draft, setDraft, placeOrder, user, authLoading } = useCustomer();
   const navigate = useNavigate();
-  const [error, setError] = useState('');
+  const [landmarkError, setLandmarkError] = useState('');
+  const [submitError, setSubmitError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const selected = paymentOptions.find(option => option.id === draft.method);
+  const submittingRef = useRef(false);
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!draft.landmark.trim()) { setError('Weka alama ya mahali pa kufikishia.'); return; }
-    if (!user) { navigate('/ingia?next=checkout'); return; }
-    setError('');
+    if (submittingRef.current) return;
+    const landmark = draft.landmark.trim();
+    if (!landmark) {
+      setLandmarkError('Weka alama ya mahali pa kufikishia.');
+      return;
+    }
+    if (landmark.length < 3) {
+      setLandmarkError('Alama ya mahali iwe angalau herufi 3.');
+      return;
+    }
+    if (!user) {
+      navigate('/ingia?next=checkout');
+      return;
+    }
+    setLandmarkError('');
+    setSubmitError('');
+    submittingRef.current = true;
     setSubmitting(true);
     try {
       const order = await placeOrder();
       navigate(`/oda/${order.orderRef}`);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Imeshindikana kutuma oda.');
+      setSubmitError(cause instanceof Error ? cause.message : 'Imeshindikana kutuma oda. Tafadhali jaribu tena.');
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }
+
   return <div className="space-y-4">
-    <Back to="/kikapu" label="Kikapu" /><Title title="Malipo" description="Weka mahali pa kufikishia na uchague njia ya malipo." />
-    {!cart.length ? noCart : <form onSubmit={submit} className="space-y-4">
-      <section className={`${panel} space-y-3`} aria-label="Mahali pa kufikishia">
-        <p className="flex items-center gap-2 text-sm font-bold"><MapPin size={19} className="text-brand-primary" />{campus.name}</p>
+    <Back to="/kikapu" label="Kikapu" /><Title title="Malipo" description="Kamilisha oda yako kwa hatua tatu fupi." />
+    {!cart.length ? noCart : <form onSubmit={submit} noValidate className="space-y-3">
+      <section className={`${panel} space-y-3`} aria-labelledby="checkout-address-heading">
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="checkout-address-heading" className="text-base font-extrabold">Anwani</h2>
+          <span className="inline-flex min-w-0 items-center gap-1 text-xs font-semibold text-muted">
+            <MapPin size={14} className="shrink-0 text-brand-primary" aria-hidden="true" />
+            <span className="truncate">{restaurant?.zoneName || campus.name}</span>
+          </span>
+        </div>
         <label className="block text-sm font-bold">Alama ya mahali
-          <input required className={`${field} mt-1.5`} value={draft.landmark} onChange={event => { setError(''); setDraft({ ...draft, landmark: event.target.value }); }}
-            placeholder="Mfano: Lango kuu, Hosteli A" maxLength={150} />
+          <input
+            required
+            aria-invalid={Boolean(landmarkError)}
+            aria-describedby={landmarkError ? 'landmark-error' : undefined}
+            className={`${field} mt-1.5 ${landmarkError ? 'border-error focus:border-error' : ''}`}
+            value={draft.landmark}
+            onChange={event => {
+              if (landmarkError) setLandmarkError('');
+              if (submitError) setSubmitError('');
+              setDraft({ ...draft, landmark: event.target.value });
+            }}
+            placeholder="Mfano: Lango kuu, Hosteli A"
+            maxLength={150}
+          />
         </label>
+        {landmarkError && <p id="landmark-error" role="alert" className="text-xs font-semibold text-error">{landmarkError}</p>}
         <label className="block text-sm font-bold">Maelekezo maalum <span className="font-normal text-muted">(si lazima)</span>
           <textarea rows={2} className={`${field} mt-1.5`} value={draft.notes} onChange={event => setDraft({ ...draft, notes: event.target.value })} maxLength={200} placeholder="Mfano: Nipigie ukifika" />
         </label>
       </section>
-      <fieldset className={`${panel} space-y-3`}>
-        <legend className="sr-only">Njia ya malipo</legend><p className="text-sm font-extrabold" aria-hidden="true">Njia ya malipo</p>
-        <div className="grid grid-cols-2 gap-2">
-          {[...paymentOptions].reverse().map(option => <label key={option.id} className={`flex min-h-11 cursor-pointer items-center justify-center rounded-full border px-2 text-sm font-bold whitespace-nowrap focus-within:outline focus-within:outline-2 focus-within:outline-brand-secondary ${draft.method === option.id ? 'border-brand-secondary bg-brand-secondary text-surface' : 'border-border bg-surface'}`}>
-            <input type="radio" name="payment" className="sr-only" checked={draft.method === option.id} onChange={() => setDraft({ ...draft, method: option.id })} />
-            {option.name}
-          </label>)}
+
+      <fieldset className={`${panel} space-y-2.5`}>
+        <legend className="sr-only">Malipo</legend>
+        <p className="text-base font-extrabold" aria-hidden="true">Malipo</p>
+        <div className="space-y-2">
+          {[...paymentOptions].reverse().map(option => {
+            const active = draft.method === option.id;
+            const detail = option.id === 'mobile' ? 'M-Pesa / Airtel Money / Mixx by Yas' : option.detail;
+            return <label key={option.id} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 focus-within:outline focus-within:outline-2 focus-within:outline-brand-secondary ${active ? 'border-brand-secondary bg-brand-secondary/5' : 'border-border bg-surface hover:bg-background'}`}>
+              <input type="radio" name="payment" className="sr-only" checked={active} onChange={() => setDraft({ ...draft, method: option.id })} />
+              <span className={`grid size-5 shrink-0 place-items-center rounded-full border-2 ${active ? 'border-brand-secondary bg-brand-secondary text-surface' : 'border-muted/50'}`}>
+                {active && <Check size={12} strokeWidth={3} aria-hidden="true" />}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-extrabold text-text">{option.name}</span>
+                <span className="block text-xs text-muted">{detail}</span>
+              </span>
+            </label>;
+          })}
         </div>
-        <p className="text-sm text-muted">{selected?.id === 'mobile' ? 'Mobile Money (M-Pesa / Airtel Money / Mixx by Yas)' : selected?.detail}</p>
       </fieldset>
-      {error && <ErrorMessage text={error} />}
-      <div className={`${panel} space-y-4`}><h2 className="font-extrabold">Risiti</h2><Totals subtotal={subtotal} fee={fee} />
-        <button className={`${primary} min-h-14 w-full text-base disabled:opacity-60`} disabled={authLoading || submitting}>
-          <Lock size={17} />{submitting ? 'Inatuma oda...' : draft.method === 'mobile' ? 'Lipa salama' : 'Weka Oda'}
+
+      <section className={`${panel} space-y-3`} aria-labelledby="checkout-confirm-heading">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="checkout-confirm-heading" className="text-base font-extrabold">Thibitisha</h2>
+          <p className="truncate text-xs font-semibold text-muted">{restaurant ? `${restaurant.name} · ` : ''}{count} bidhaa</p>
+        </div>
+        <Totals subtotal={subtotal} fee={fee} />
+        {submitError && <ErrorMessage text={submitError} />}
+        <button type="submit" aria-busy={submitting} className={`${primary} min-h-12 w-full text-base disabled:opacity-60`} disabled={authLoading || submitting}>
+          {submitting ? <><Loader2 size={18} className="animate-spin" aria-hidden="true" />Inatuma oda…</> : <><Lock size={17} aria-hidden="true" />Weka Oda</>}
         </button>
-      </div>
+      </section>
     </form>}
   </div>;
 }
