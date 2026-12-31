@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowLeft, BadgeCheck, ChefHat, Heart, ShoppingBag, Star } from 'lucide-react';
+import { AlertCircle, ArrowLeft, BadgeCheck, ChefHat, Heart, RotateCw, ShoppingBag, Star, WifiOff } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useI18n } from '../i18n/LanguageContext';
@@ -88,15 +88,53 @@ export function Empty({ title, detail, action }: { title: string; detail: string
   </div>;
 }
 
-export function ErrorMessage({ text, retry }: { text: string; retry?: () => void }) {
+export function ErrorMessage({
+  text,
+  title,
+  retry,
+  variant = 'default',
+}: {
+  text: string;
+  title?: string;
+  retry?: () => void;
+  variant?: 'default' | 'network';
+}) {
   const { t } = useI18n();
-  return <div role="alert" className="flex flex-col gap-2 rounded-xl border border-error/30 bg-error/5 px-3 py-2.5 text-sm text-text sm:flex-row sm:items-center">
-    <div className="flex min-w-0 flex-1 items-start gap-2">
-      <AlertCircle className="mt-0.5 shrink-0 text-error" size={18} aria-hidden="true" />
-      <span className="min-w-0 flex-1 break-words">{text}</span>
+  if (retry) {
+    const heading = title ?? t(variant === 'network' ? 'error.networkTitle' : 'error.loadFailedTitle');
+    const Icon = variant === 'network' ? WifiOff : AlertCircle;
+    return (
+      <div
+        role="alert"
+        className="rounded-2xl border border-border/80 bg-surface px-5 py-7 text-center shadow-sm shadow-text/5"
+      >
+        <div className="mx-auto mb-3 grid size-14 place-items-center rounded-2xl bg-brand-primary/10 text-brand-primary ring-4 ring-brand-primary/5">
+          <Icon size={24} aria-hidden="true" />
+        </div>
+        <h3 className="text-base font-extrabold tracking-tight text-text">{heading}</h3>
+        <p className="mx-auto mt-1.5 max-w-[280px] break-words text-sm leading-relaxed text-muted">{text}</p>
+        <button
+          type="button"
+          onClick={retry}
+          className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-brand-secondary px-6 text-sm font-bold text-surface shadow-sm transition-colors hover:bg-brand-secondary/90 active:scale-[0.99]"
+        >
+          <RotateCw size={15} aria-hidden="true" />
+          {t('shell.retry')}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div
+      role="alert"
+      className="flex items-start gap-2.5 rounded-2xl border border-error/20 bg-error/5 px-3.5 py-3 text-sm leading-snug text-text"
+    >
+      <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-error/15 text-error">
+        <AlertCircle size={14} aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1 break-words font-medium">{text}</span>
     </div>
-    {retry && <button type="button" className={`${secondary} w-full shrink-0 sm:w-auto`} onClick={retry}>{t('shell.retry')}</button>}
-  </div>;
+  );
 }
 
 export function Skeleton({ label }: { label?: string }) {

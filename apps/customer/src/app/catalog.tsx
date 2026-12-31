@@ -53,17 +53,20 @@ function useCatalogState() {
   const [status, setStatus] = useState<CatalogStatus>('loading');
   const [error, setError] = useState('');
   const [errorCode, setErrorCode] = useState<string | null>(null);
+  const [errorStatus, setErrorStatus] = useState<number>(0);
 
   const load = useCallback(async (silent: boolean) => {
-    if (!silent) { setStatus('loading'); setError(''); setErrorCode(null); }
+    if (!silent) { setStatus('loading'); setError(''); setErrorCode(null); setErrorStatus(0); }
     try {
       setData(toCatalog(await api.publicVendors()));
       setStatus('ready');
       setError('');
       setErrorCode(null);
+      setErrorStatus(0);
     } catch (cause) {
       if (silent) return;
       setErrorCode(cause instanceof ApiError ? (cause.code ?? null) : null);
+      setErrorStatus(cause instanceof ApiError ? cause.status : 0);
       setError(cause instanceof Error && cause.message.trim() ? cause.message : '');
       setStatus('error');
     }
@@ -77,11 +80,11 @@ function useCatalogState() {
 
   const { restaurants, items } = data;
   return useMemo(() => ({
-    restaurants, items, status, error, errorCode, reload: () => load(false),
+    restaurants, items, status, error, errorCode, errorStatus, reload: () => load(false),
     itemOf: (id: string) => items.find(item => item.id === id),
     restaurantOf: (id: string) => restaurants.find(restaurant => restaurant.id === id || restaurant.slug === id),
     menuOf: (restaurantId: string) => items.filter(item => item.restaurant === restaurantId),
-  }), [restaurants, items, status, error, errorCode, load]);
+  }), [restaurants, items, status, error, errorCode, errorStatus, load]);
 }
 
 const CatalogContext = createContext<ReturnType<typeof useCatalogState> | null>(null);

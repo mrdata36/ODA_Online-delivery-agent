@@ -47,6 +47,9 @@ export const sw = {
   'error.notFoundTitle': 'Ukurasa haupatikani',
   'error.notFoundDetail': 'Kiungo hiki hakipo au kimebadilika.',
   'error.goHome': 'Rudi Nyumbani',
+  'error.loadFailedTitle': 'Imeshindikana kupakia',
+  'error.networkTitle': 'Tatizo la mtandao',
+  'error.serverUnavailable': 'Huduma inapitia matengenezo mafupi. Tafadhali jaribu tena baada ya sekunde chache.',
   'error.badge': 'Hitilafu',
 
   // Home & Browse
@@ -78,6 +81,7 @@ export const sw = {
   'home.gpsOutsideArusha': 'Inaonekana uko nje ya Arusha. Tunaonyesha umbali kutoka {campus}.',
   'home.gpsFound': 'Eneo lako limepatikana. Migahawa imepangwa kutoka iliyo karibu hadi ya mbali.',
   'home.vendorsLoadError': 'Imeshindikana kupakia migahawa. Kagua mtandao wako kisha ujaribu tena.',
+  'home.vendorsErrorTitle': 'Migahawa haikupakia',
   'home.networkError': 'Imeshindikana kuwasiliana na seva. Hakikisha API inafanya kazi.',
   'home.noVendorsTitle': 'Hakuna migahawa bado',
   'home.noVendorsDetail': 'Migahawa itaonekana hapa mara tu itakapopatikana. Jaribu tena baadaye.',
@@ -90,6 +94,7 @@ export const sw = {
   // Restaurant Page
   'vendor.back': 'Migahawa',
   'vendor.loadError': 'Imeshindikana kupakia mgahawa. Kagua mtandao wako kisha ujaribu tena.',
+  'vendor.errorTitle': 'Mgahawa haukupakia',
   'vendor.notFoundTitle': 'Mgahawa haupatikani',
   'vendor.notFoundDetail': 'Chagua mgahawa mwingine karibu na chuo chako.',
   'vendor.open': 'Wazi',
@@ -554,6 +559,9 @@ export const en: Record<TranslationKey, string> = {
   'error.notFoundTitle': 'Page not found',
   'error.notFoundDetail': 'This link does not exist or has moved.',
   'error.goHome': 'Back to Home',
+  'error.loadFailedTitle': 'Could not load data',
+  'error.networkTitle': 'Connection issue',
+  'error.serverUnavailable': 'Service is temporarily unavailable. Please try again in a few moments.',
   'error.badge': 'Error',
 
   // Home & Browse
@@ -585,6 +593,7 @@ export const en: Record<TranslationKey, string> = {
   'home.gpsOutsideArusha': 'It looks like you are outside Arusha. Showing distances from {campus}.',
   'home.gpsFound': 'Location found. Restaurants are sorted from nearest to farthest.',
   'home.vendorsLoadError': 'Could not load restaurants. Check your connection and try again.',
+  'home.vendorsErrorTitle': 'Could not load restaurants',
   'home.networkError': 'Could not reach the server. Check your connection and try again.',
   'home.noVendorsTitle': 'No restaurants yet',
   'home.noVendorsDetail': 'Restaurants will appear here once available. Please try again later.',
@@ -597,6 +606,7 @@ export const en: Record<TranslationKey, string> = {
   // Restaurant Page
   'vendor.back': 'Restaurants',
   'vendor.loadError': 'Could not load restaurant. Check your connection and try again.',
+  'vendor.errorTitle': 'Could not load restaurant',
   'vendor.notFoundTitle': 'Restaurant not found',
   'vendor.notFoundDetail': 'Pick another restaurant near your campus.',
   'vendor.open': 'Open',

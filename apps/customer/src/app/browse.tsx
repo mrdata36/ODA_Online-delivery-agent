@@ -22,7 +22,7 @@ const homeCategoryKeys: Record<HomeCategory, TranslationKey> = {
 export function Home() {
   const { lang, t } = useI18n();
   const { campus, setCampusId, active, orders, user, reorderFromOrder, coords, geo, locate } = useCustomer();
-  const { restaurants, items, status, error, errorCode, reload } = useCatalog();
+  const { restaurants, items, status, error, errorCode, errorStatus, reload } = useCatalog();
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<HomeCategory | null>(null);
@@ -85,8 +85,10 @@ export function Home() {
     list.current?.focus({ preventScroll: true });
     list.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
-  return <div>
-    <section className="relative h-[340px]">
+  const isNetwork = errorCode === 'NETWORK_ERROR';
+  const isServer = errorCode === 'INTERNAL_ERROR' || errorStatus >= 500 || !error;
+  return <div className="flex min-h-[calc(100dvh-5rem)] flex-col">
+    <section className="relative h-[340px] shrink-0">
       <div className="absolute inset-0 overflow-hidden">
         <MapBackdrop
           center={origin}
@@ -147,7 +149,7 @@ export function Home() {
       </div>
     </section>
 
-    <section className="relative z-10 -mt-8 space-y-4 rounded-t-3xl bg-surface px-4 pb-6 pt-3 shadow-[0_-10px_30px_-10px] shadow-text/25">
+    <section className="relative z-10 -mt-8 flex-1 space-y-4 rounded-t-3xl bg-surface px-4 pb-8 pt-3 shadow-[0_-10px_30px_-10px] shadow-text/25">
       <div className="mx-auto h-1.5 w-10 rounded-full bg-border" aria-hidden="true" />
       {active && <Link to={`/oda/${active.orderRef}`} className="flex min-h-14 items-center gap-3 rounded-2xl bg-success/10 px-3 py-2">
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-success text-surface"><Bike size={20} /></span>
@@ -201,7 +203,12 @@ export function Home() {
         {geo === 'granted' && !inArusha && <p role="status" className="rounded-xl border border-border bg-background p-3 text-sm text-text">{t('home.gpsOutsideArusha', { campus: campus.name })}</p>}
         {usingGps && <p role="status" className="rounded-xl bg-success/10 p-3 text-sm font-semibold text-brand-leaf">{t('home.gpsFound')}</p>}
         {status === 'loading' ? <div className="space-y-2.5"><VendorCardSkeleton /><VendorCardSkeleton /><VendorCardSkeleton /></div>
-          : status === 'error' ? <ErrorMessage text={errorCode === 'NETWORK_ERROR' ? t('home.networkError') : (error || t('home.vendorsLoadError'))} retry={reload} />
+          : status === 'error' ? <ErrorMessage
+            variant={isNetwork ? 'network' : 'default'}
+            title={t(isNetwork ? 'error.networkTitle' : 'home.vendorsErrorTitle')}
+            text={isNetwork ? t('home.networkError') : isServer ? t('error.serverUnavailable') : error}
+            retry={reload}
+          />
           : !restaurants.length ? <Empty title={t('home.noVendorsTitle')} detail={t('home.noVendorsDetail')} action={<button className={secondary} onClick={reload}>{t('shell.reload')}</button>} />
           : visible.length ? <div className="space-y-2.5">{visible.map(({ restaurant, km, eta }) => <RestaurantCard key={restaurant.id} restaurant={restaurant} fee={restaurant.fee} km={km} eta={eta} />)}</div>
           : <Empty title={t('home.noResultsTitle')} detail={t('home.noResultsDetail')}
@@ -217,13 +224,22 @@ export function RestaurantPage() {
   const { t } = useI18n();
   const { id = '' } = useParams();
   const { restaurant: cartRestaurant, cart, changeItem, count, subtotal } = useCustomer();
-  const { restaurantOf, menuOf, status, error, errorCode, reload } = useCatalog();
+  const { restaurantOf, menuOf, status, error, errorCode, errorStatus, reload } = useCatalog();
   const [group, setGroup] = useState('Vyote');
   const [replacement, setReplacement] = useState<Item | null>(null);
   const restaurant = restaurantOf(id);
 
   if (!restaurant && status === 'loading') return <RestaurantPageSkeleton />;
-  if (!restaurant && status === 'error') return <div className="space-y-4"><Back to="/" label={t('vendor.back')} /><ErrorMessage text={errorCode === 'NETWORK_ERROR' ? t('home.networkError') : (error || t('vendor.loadError'))} retry={reload} /></div>;
+  if (!restaurant && status === 'error') {
+    const isNetwork = errorCode === 'NETWORK_ERROR';
+    const isServer = errorCode === 'INTERNAL_ERROR' || errorStatus >= 500 || !error;
+    return <div className="space-y-4"><Back to="/" label={t('vendor.back')} /><ErrorMessage
+      variant={isNetwork ? 'network' : 'default'}
+      title={t(isNetwork ? 'error.networkTitle' : 'vendor.errorTitle')}
+      text={isNetwork ? t('home.networkError') : isServer ? t('error.serverUnavailable') : error}
+      retry={reload}
+    /></div>;
+  }
   if (!restaurant) return <Empty title={t('vendor.notFoundTitle')} detail={t('vendor.notFoundDetail')} action={<Link className={primary} to="/">{t('error.goHome')}</Link>} />;
   const menu = menuOf(restaurant.id);
   const groups = Array.from(new Set(menu.map(item => item.group)));
