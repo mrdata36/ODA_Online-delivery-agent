@@ -75,6 +75,7 @@ export function VendorView({
   const [discountEdits, setDiscountEdits] = useState<Record<string, string>>({});
 
   const [newAlert, setNewAlert] = useState(false);
+  const [togglingOpen, setTogglingOpen] = useState(false);
   const seenPending = useRef<Set<string>>(new Set());
   const sound = useSoundAlert();
   const pendingCount = orders.filter(x => x.status === 'PENDING').length;
@@ -106,13 +107,16 @@ export function VendorView({
   }, [loadAll]);
 
   async function toggleOpen() {
-    if (!summary) return;
+    if (!summary || togglingOpen) return;
+    setTogglingOpen(true);
     try {
       await api.vendorProfile({ isOpen: !summary.vendor.isOpen });
       notify(!summary.vendor.isOpen ? 'Duka sasa liko WAZI!' : 'Duka limefungwa.');
       await loadAll();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Imeshindikana kubadili hali ya duka.');
+    } finally {
+      setTogglingOpen(false);
     }
   }
 
@@ -228,31 +232,65 @@ export function VendorView({
 
   return (
     <div className="space-y-5">
-      {/* Top store toggle bar (hidden on overview where AgentWalletHeader provides the toggle) */}
-      {!isOverview && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-4 shadow-card">
-          <div>
-            <h2 className="text-lg font-bold text-ink">{summary?.vendor.name ?? 'Mgahawa Wangu'}</h2>
-            <p className="text-xs text-muted">Oda mpya zinakaguliwa moja kwa moja · Hifadhi namba za simu salama</p>
-          </div>
-          <div className="flex items-center gap-2">
-            {newAlert && (
-              <button type="button" onClick={() => setNewAlert(false)} className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-brand-gold px-3 text-xs font-black text-text">
-                <BellRing size={15} /> Oda mpya!
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => void toggleOpen()}
-              className={`inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-xs font-bold ${isOpen ? 'bg-brand-green text-surface' : 'border border-border bg-tint text-muted'}`}
-            >
-              <Power size={15} /> {isOpen ? 'Wazi' : 'Imefungwa'}
-            </button>
+      {/* Single prominent store open/close switch across all vendor tabs */}
+      <section
+        aria-label="Hali ya duka"
+        className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 shadow-card ${
+          isOpen ? 'border-brand-green/40 bg-success/10' : 'border-brand-accent/40 bg-brand-accent/10'
+        }`}
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <span
+            className={`grid size-11 shrink-0 place-items-center rounded-2xl ${
+              isOpen ? 'bg-brand-green text-surface' : 'bg-brand-accent text-surface'
+            }`}
+          >
+            <Power size={20} aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="truncate font-display text-base font-extrabold text-text">
+              {isOpen ? 'Duka wazi' : 'Duka limefungwa'}
+            </h2>
+            <p className="truncate text-xs text-text-secondary">
+              {summary?.vendor.name ?? 'Mgahawa Wangu'} · {isOpen ? 'Unapokea oda za wateja sasa.' : 'Wateja hawawezi kuweka oda mpaka ufungue.'}
+            </p>
           </div>
         </div>
-      )}
+
+        <button
+          type="button"
+          role="switch"
+          aria-checked={isOpen}
+          disabled={!summary || togglingOpen}
+          onClick={() => void toggleOpen()}
+          className={`inline-flex min-h-11 shrink-0 items-center gap-2.5 rounded-full border px-3.5 text-xs font-extrabold transition-colors disabled:opacity-60 ${
+            isOpen
+              ? 'border-brand-green bg-surface text-brand-green hover:bg-tint'
+              : 'border-brand-accent bg-surface text-brand-accent hover:bg-tint'
+          }`}
+        >
+          <span
+            aria-hidden="true"
+            className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+              isOpen ? 'bg-brand-green' : 'bg-text-muted/40'
+            }`}
+          >
+            <span
+              className={`size-4 rounded-full bg-surface shadow-card transition-transform ${
+                isOpen ? 'translate-x-6' : 'translate-x-1'
+              }`}
+            />
+          </span>
+          <span>{togglingOpen ? 'Inabadili…' : isOpen ? 'Duka wazi' : 'Duka limefungwa'}</span>
+        </button>
+      </section>
 
       <div className="flex flex-wrap items-center justify-end gap-2">
+        {newAlert && (
+          <button type="button" onClick={() => setNewAlert(false)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-brand-accent px-3 text-xs font-black text-surface">
+            <BellRing size={14} aria-hidden="true" /> Oda mpya!
+          </button>
+        )}
         <button
           type="button"
           onClick={sound.active ? sound.toggleSound : sound.enableSound}
@@ -271,14 +309,6 @@ export function VendorView({
         )}
       </div>
 
-      {isOverview && newAlert && (
-        <div className="flex justify-end">
-          <button type="button" onClick={() => setNewAlert(false)} className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-brand-accent px-3 text-xs font-black text-surface">
-            <BellRing size={15} /> Oda mpya!
-          </button>
-        </div>
-      )}
-
       {error && <div role="alert" className="rounded-xl border border-error/40 bg-error/15 px-4 py-2.5 text-sm text-error">{error}</div>}
 
       {isOverview && (
@@ -295,7 +325,7 @@ export function VendorView({
             onBell={onOpenNotifs}
             actions={[
               { id: 'payout', label: 'Omba Malipo', icon: <ArrowUpRight size={20} />, onClick: () => setPinModalOpen(true) },
-              { id: 'toggle', label: isOpen ? 'Funga' : 'Fungua', icon: <Power size={20} />, onClick: () => void toggleOpen() },
+              { id: 'orders', label: 'Oda', icon: <ChefHat size={20} />, onClick: () => onNavigate?.('vendor-orders') },
               { id: 'menu', label: 'Ongeza Menyu', icon: <Plus size={20} />, onClick: () => onNavigate?.('vendor-menu') },
               { id: 'reports', label: 'Ripoti', icon: <BarChart3 size={20} />, onClick: () => onNavigate?.('vendor-reports') },
             ]}
