@@ -1,0 +1,573 @@
+import {
+  AlertTriangle, BarChart3, Bell, Bike, Calendar, ChefHat, ClipboardList,
+  CreditCard, LayoutDashboard, Link2, LogOut, MapPin, Plus, Search, Settings,
+  UserCircle, Users, Utensils, Wallet,
+} from 'lucide-react';
+import { lazy, Suspense, useCallback, useEffect, useState, type FormEvent } from 'react';
+import { MobileNotificationBanner, NotificationsDrawer, useNotifications } from './components/NotificationsCenter';
+import { useShellMode } from './hooks/useShellMode';
+import { api, clearToken, getToken, type User } from './lib/api';
+import { resolveMediaUrl } from './lib/image';
+import { AccountView } from './views/AccountView';
+import { AdminView } from './views/AdminView';
+import { DeliveryView } from './views/DeliveryView';
+import { ReferralView } from './views/ReferralView';
+import { VendorView } from './views/VendorView';
+
+const LandingPage = lazy(() => import('./pages/LandingPage'));
+
+type NavItem = { id: string; label: string; icon: typeof ClipboardList };
+const allowedRoles = new Set(['SUPER_ADMIN', 'ADMIN', 'VENDOR', 'DELIVERY_AGENT', 'REFERRAL_AGENT']);
+
+function readRoute() {
+  return {
+    pathname: window.location.pathname,
+    forceLanding: new URLSearchParams(window.location.search).get('landing') === '1',
+  };
+}
+
+export default function App() {
+  const { isStandalone, isDesktop } = useShellMode();
+  const [route, setRoute] = useState(readRoute);
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(() => !getToken());
+  const [loginError, setLoginError] = useState('');
+  const [activeTab, setActiveTab] = useState('overview');
+  const [toast, setToast] = useState('');
+
+  const navigate = useCallback((path: string, replace = false) => {
+    if (replace) window.history.replaceState({}, '', path);
+    else window.history.pushState({}, '', path);
+    setRoute(readRoute());
+    window.scrollTo(0, 0);
+  }, []);
+
+  useEffect(() => {
+    const onPop = () => setRoute(readRoute());
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  const notify = useCallback((msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(c => (c === msg ? '' : c)), 3500);
+  }, []);
+
+  const defaultTab = (role: string) =>
+    role === 'VENDOR' ? 'vendor-overview'
+      : role === 'DELIVERY_AGENT' ? 'delivery-overview'
+        : role === 'REFERRAL_AGENT' ? 'ref-overview'
+          : 'overview';
+
+  useEffect(() => {
+    if (!getToken()) return;
+    api.me()
+      .then(profile => {
+        if (!allowedRoles.has(profile.role)) { clearToken(); return; }
+        setUser(profile);
+        setActiveTab(defaultTab(profile.role));
+      })
+      .catch(() => clearToken())
+      .finally(() => setAuthReady(true));
+  }, []);
+
+  // Unauthenticated redirect rules: mobile or standalone "/" goes straight to "/login".
+  useEffect(() => {
+    if (!authReady) return;
+    if (!user && route.pathname === '/' && !route.forceLanding && (!isDesktop || isStandalone)) {
+      navigate('/login', true);
+    }
+    if (user && (route.pathname === '/login' || route.forceLanding)) {
+      navigate('/', true);
+    }
+  }, [authReady, isDesktop, isStandalone, navigate, route.forceLanding, route.pathname, user]);
+
+  async function handleLogin(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setLoginError('');
+    const form = new FormData(e.currentTarget);
+    try {
+      const profile = await api.login(String(form.get('identifier') ?? '').trim(), String(form.get('password') ?? ''));
+      if (!allowedRoles.has(profile.role)) {
+        clearToken();
+        setLoginError('Akaunti hii haina ruhusa ya Management Portal.');
+        return;
+      }
+      setUser(profile);
+      setActiveTab(defaultTab(profile.role));
+      navigate('/', true);
+    } catch (cause) {
+      setLoginError(cause instanceof Error ? cause.message : 'Imeshindikana kuingia.');
+    }
+  }
+
+  function logout() {
+    clearToken();
+    setUser(null);
+    setActiveTab('overview');
+    navigate('/login', true);
+  }
+
+  if (!authReady) {
+    return <div className="grid min-h-screen place-items-center bg-app-bg text-sm font-semibold text-text-muted">Inapakia…</div>;
+  }
+
+  // Unauthenticated routes
+  if (!user) {
+    const showLanding = (route.pathname === '/' && isDesktop && !isStandalone) || route.forceLanding;
+    if (showLanding) {
+      return (
+        <Suspense fallback={<div className="grid min-h-screen place-items-center bg-app-bg text-sm text-text-muted">Inapakia…</div>}>
+          <LandingPage onGoLogin={() => navigate('/login')} />
+        </Suspense>
+      );
+    }
+
+    return (
+      <div className="grid min-h-screen place-items-center bg-app-bg px-4 py-8">
+        <div className="w-full max-w-sm space-y-5 rounded-3xl border border-border bg-surface p-7 shadow-card">
+          <div className="space-y-2 text-center">
+            <img src="/logo.png" alt="ODA" className="mx-auto h-11 w-auto object-contain" />
+            <h1 className="font-display text-2xl font-extrabold text-text">Ingia kwenye Dashibodi</h1>
+            <p className="text-xs text-text-muted">Admin · Super Admin · Vendor · Delivery · Referral Agent</p>
+          </div>
+          <form onSubmit={handleLogin} className="space-y-3.5">
+            <label className="block space-y-1 text-xs font-semibold text-text-secondary">
+              <span>Barua pepe au namba ya simu</span>
+              <input
+                name="identifier"
+                required
+                placeholder="admin@oda.example"
+                className="min-h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text"
+              />
+            </label>
+            <label className="block space-y-1 text-xs font-semibold text-text-secondary">
+              <span>Nenosiri</span>
+              <input
+                name="password"
+                type="password"
+                required
+                className="min-h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text"
+              />
+            </label>
+            {loginError && (
+              <p role="alert" className="rounded-xl border border-error/25 bg-error/10 px-3 py-2 text-xs font-semibold text-error">
+                {loginError}
+              </p>
+            )}
+            <button
+              type="submit"
+              className="min-h-12 w-full rounded-full bg-brand-primary text-sm font-bold text-surface transition-colors hover:bg-brand-green"
+            >
+              Ingia
+            </button>
+          </form>
+          {!isDesktop && (
+            <button
+              type="button"
+              onClick={() => navigate('/?landing=1')}
+              className="block min-h-11 w-full text-center text-xs font-bold text-brand-primary underline underline-offset-2"
+            >
+              Tazama ukurasa wa nyumbani
+            </button>
+          )}
+          <p className="text-center text-[11px] text-text-muted">API: {api.apiUrl}</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <AuthenticatedShell
+      user={user}
+      onUserUpdated={setUser}
+      activeTab={activeTab}
+      setActiveTab={setActiveTab}
+      toast={toast}
+      notify={notify}
+      logout={logout}
+    />
+  );
+}
+
+function AuthenticatedShell({
+  user,
+  onUserUpdated,
+  activeTab,
+  setActiveTab,
+  toast,
+  notify,
+  logout,
+}: {
+  user: User;
+  onUserUpdated: (next: User) => void;
+  activeTab: string;
+  setActiveTab: (tab: string) => void;
+  toast: string;
+  notify: (msg: string) => void;
+  logout: () => void;
+}) {
+  const notifs = useNotifications(user);
+  const [notifsOpen, setNotifsOpen] = useState(false);
+
+  const initials = user.fullName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map(part => part[0]?.toUpperCase() ?? '')
+    .join('') || 'O';
+
+  const digits = user.phone.replace(/\D/g, '');
+  const maskedPhone = digits.length >= 9 && !user.phone.startsWith('google:')
+    ? `+255 ••• ••• ${digits.slice(-3)}`
+    : (user.email ?? user.phone);
+
+  const navItems: NavItem[] =
+    user.role === 'VENDOR'
+      ? [
+          { id: 'vendor-overview', label: 'Muhtasari', icon: LayoutDashboard },
+          { id: 'vendor-orders', label: 'Oda', icon: ChefHat },
+          { id: 'vendor-menu', label: 'Menyu', icon: Utensils },
+          { id: 'vendor-reports', label: 'Ripoti', icon: BarChart3 },
+          { id: 'account', label: 'Wasifu', icon: UserCircle },
+        ]
+      : user.role === 'DELIVERY_AGENT'
+        ? [
+            { id: 'delivery-overview', label: 'Muhtasari', icon: LayoutDashboard },
+            { id: 'delivery', label: 'Safari', icon: Bike },
+            { id: 'delivery-earnings', label: 'Mapato', icon: Wallet },
+            { id: 'account', label: 'Wasifu', icon: UserCircle },
+          ]
+        : user.role === 'REFERRAL_AGENT'
+          ? [
+              { id: 'ref-overview', label: 'Muhtasari', icon: LayoutDashboard },
+              { id: 'ref-link', label: 'Link & QR', icon: Link2 },
+              { id: 'ref-list', label: 'Referrals', icon: Users },
+              { id: 'ref-wallet', label: 'Pochi', icon: Wallet },
+              { id: 'account', label: 'Wasifu', icon: UserCircle },
+            ]
+          : [
+              { id: 'overview', label: 'Muhtasari', icon: LayoutDashboard },
+              { id: 'orders', label: 'Oda', icon: ClipboardList },
+              { id: 'users', label: 'Watumiaji', icon: Users },
+              { id: 'payments', label: 'Malipo', icon: CreditCard },
+              { id: 'referrals', label: 'Kamisheni', icon: Wallet },
+              { id: 'alerts', label: 'Tahadhari', icon: AlertTriangle },
+              { id: 'zones', label: 'Maeneo', icon: MapPin },
+              ...(user.role === 'SUPER_ADMIN' ? [{ id: 'settings', label: 'Mipangilio', icon: Settings }] : []),
+              { id: 'account', label: 'Wasifu', icon: UserCircle },
+            ];
+
+  const centerActionTab = user.role === 'VENDOR' ? 'vendor-menu' : user.role === 'DELIVERY_AGENT' ? 'delivery' : user.role === 'REFERRAL_AGENT' ? 'ref-link' : 'orders';
+  const centerActionLabel = user.role === 'VENDOR' ? '+ Menyu' : user.role === 'DELIVERY_AGENT' ? 'Safari' : user.role === 'REFERRAL_AGENT' ? 'Shiriki Link' : 'Oda';
+  const headerSubtitle = user.role === 'VENDOR' ? 'Simamia oda na menyu ya mgahawa wako.' : user.role === 'DELIVERY_AGENT' ? 'Fuatilia safari na mapato yako ya delivery.' : user.role === 'REFERRAL_AGENT' ? 'Fuatilia rufaa, kamisheni, na malipo yako.' : 'Muhtasari wa jukwaa la ODA (data halisi).';
+
+  const currentTab = navItems.some(n => n.id === activeTab) ? activeTab : navItems[0]!.id;
+  const firstName = user.fullName.split(' ')[0] ?? user.fullName;
+  const centerActive = currentTab === centerActionTab;
+  const hasWalletHero =
+    (user.role === 'VENDOR' && currentTab === 'vendor-overview') ||
+    (user.role === 'DELIVERY_AGENT' && (currentTab === 'delivery-overview' || currentTab === 'delivery-earnings')) ||
+    (user.role === 'REFERRAL_AGENT' && currentTab === 'ref-overview');
+  const hideMobileBanner = hasWalletHero || currentTab === 'account' || (user.role === 'DELIVERY_AGENT' && currentTab === 'delivery');
+  const mobileTitle = currentTab === 'account' ? 'Wasifu' : currentTab === 'delivery' ? 'Safari' : 'ODA';
+
+  return (
+    <div className="min-h-screen bg-app-bg md:flex">
+      {/* Desktop Left Sidebar (White) */}
+      <aside className="hidden w-64 shrink-0 flex-col justify-between border-r border-border bg-surface p-4 md:flex">
+        <div className="space-y-6">
+          <div className="flex flex-col items-start gap-2 px-1">
+            <img src="/logo.png" alt="ODA" className="h-11 w-auto object-contain" />
+            <span className="rounded-full bg-tint px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-brand-primary">
+              {user.role}
+            </span>
+          </div>
+
+          <nav className="space-y-1" aria-label="Menyu ya pembeni">
+            {navItems.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setActiveTab(id)}
+                className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors ${
+                  currentTab === id
+                    ? 'bg-brand-primary text-surface shadow-card'
+                    : 'text-text-secondary hover:bg-tint hover:text-brand-primary'
+                }`}
+              >
+                <Icon size={18} aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            ))}
+          </nav>
+        </div>
+
+        <div className="space-y-3">
+          <div className="rounded-2xl border border-border bg-tint p-3.5">
+            <p className="text-xs font-bold text-brand-primary">Ulinzi wa ODA</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-text-muted">Tumia Pickup &amp; Delivery Codes kulinda namba za simu.</p>
+          </div>
+          <button
+            type="button"
+            onClick={logout}
+            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-surface text-xs font-bold text-text-secondary hover:border-error/40 hover:text-error"
+          >
+            <LogOut size={15} aria-hidden="true" /> Ondoka
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Column */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Desktop Header Bar */}
+        <header className="sticky top-0 z-20 hidden items-center justify-between gap-4 border-b border-border bg-surface px-6 py-3 md:flex">
+          <div className="min-w-0">
+            <h1 className="truncate font-display text-lg font-extrabold text-text">Karibu tena, {firstName}!</h1>
+            <p className="truncate text-xs text-text-muted">{headerSubtitle}</p>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-app-bg px-3 text-xs font-bold text-text">
+              <Calendar size={14} className="text-brand-primary" aria-hidden="true" /> Wiki hii
+            </span>
+
+            <div className="hidden items-center gap-2 rounded-full border border-border bg-app-bg px-3.5 lg:flex">
+              <Search size={15} className="text-text-muted" aria-hidden="true" />
+              <input
+                type="search"
+                aria-label="Tafuta"
+                placeholder="Tafuta oda, mgahawa..."
+                className="min-h-9 w-44 bg-transparent text-xs text-text placeholder:text-text-muted focus:outline-none"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setNotifsOpen(true)}
+              aria-label="Taarifa na Matangazo"
+              className="relative grid size-11 place-items-center rounded-full border border-border bg-surface text-text hover:bg-tint"
+            >
+              <Bell size={18} aria-hidden="true" />
+              {notifs.unreadCount > 0 && (
+                <span className="absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-brand-accent px-1 text-[9px] font-bold leading-4 text-surface">
+                  {notifs.unreadCount > 9 ? '9+' : notifs.unreadCount}
+                </span>
+              )}
+            </button>
+
+            <button type="button" onClick={() => setActiveTab('account')} className="flex items-center gap-2 rounded-full border border-border bg-surface py-1 pl-1 pr-3 hover:bg-tint">
+              {user.avatarUrl ? (
+                <img src={resolveMediaUrl(user.avatarUrl, api.apiUrl) ?? ''} alt={user.fullName} className="size-8 rounded-full border border-brand-gold object-cover" />
+              ) : (
+                <span className="grid size-8 place-items-center rounded-full border border-brand-gold bg-brand-primary text-xs font-bold text-surface">
+                  {initials}
+                </span>
+              )}
+              <span className="hidden text-xs font-bold text-text xl:inline">{user.fullName}</span>
+            </button>
+          </div>
+        </header>
+
+        {/* Mobile Top Bar (< 768px): compact on Wasifu & Delivery Safari, curved hero banner otherwise */}
+        {hasWalletHero ? null : hideMobileBanner ? (
+          <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-border bg-surface px-4 py-2.5 md:hidden">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <img src="/logo.png" alt="ODA" className="h-8 w-auto shrink-0 object-contain" />
+              <span className="truncate font-display text-base font-extrabold text-text">{mobileTitle}</span>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setNotifsOpen(true)}
+                aria-label="Taarifa na Matangazo"
+                className="relative grid size-10 place-items-center rounded-full border border-border bg-app-bg text-text"
+              >
+                <Bell size={17} aria-hidden="true" />
+                {notifs.unreadCount > 0 && (
+                  <span className="absolute right-0.5 top-0.5 grid min-w-4 place-items-center rounded-full bg-brand-accent px-1 text-[9px] font-bold leading-4 text-surface">
+                    {notifs.unreadCount > 9 ? '9+' : notifs.unreadCount}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={logout}
+                aria-label="Ondoka"
+                className="grid size-10 place-items-center rounded-full border border-border bg-app-bg text-text"
+              >
+                <LogOut size={16} aria-hidden="true" />
+              </button>
+            </div>
+          </header>
+        ) : (
+          <header
+            style={{ backgroundImage: "url('/oda-bg1.png')" }}
+            className="relative overflow-hidden rounded-b-[28px] bg-brand-primary bg-cover bg-center px-5 pb-6 pt-4 text-surface md:hidden"
+          >
+            <div
+              className="pointer-events-none absolute inset-0 bg-gradient-to-b from-brand-primary/90 via-brand-primary/85 to-brand-primary/95"
+              aria-hidden="true"
+            />
+            <div className="relative z-10">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center rounded-xl bg-surface/95 px-2 py-1 shadow-card">
+                  <img src="/logo.png" alt="ODA" className="h-7 w-auto object-contain" />
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setNotifsOpen(true)}
+                    aria-label="Taarifa na Matangazo"
+                    className="relative grid size-10 place-items-center rounded-full bg-surface/15 text-surface backdrop-blur-sm"
+                  >
+                    <Bell size={18} aria-hidden="true" />
+                    {notifs.unreadCount > 0 && (
+                      <span className="absolute right-0.5 top-0.5 grid min-w-4 place-items-center rounded-full bg-brand-accent px-1 text-[9px] font-bold leading-4 text-surface">
+                        {notifs.unreadCount > 9 ? '9+' : notifs.unreadCount}
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={logout}
+                    aria-label="Ondoka"
+                    className="grid size-10 place-items-center rounded-full bg-surface/15 text-surface backdrop-blur-sm"
+                  >
+                    <LogOut size={17} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="mt-4 flex flex-col items-center text-center">
+                <button type="button" onClick={() => setActiveTab('account')} aria-label="Fungua Wasifu" className="rounded-full">
+                  {user.avatarUrl ? (
+                    <img src={resolveMediaUrl(user.avatarUrl, api.apiUrl) ?? ''} alt={user.fullName} className="size-16 rounded-full border-2 border-brand-gold object-cover shadow-card" />
+                  ) : (
+                    <span className="grid size-16 place-items-center rounded-full border-2 border-brand-gold bg-surface/15 font-display text-xl font-extrabold text-surface shadow-card">
+                      {initials}
+                    </span>
+                  )}
+                </button>
+                <h1 className="mt-2.5 font-display text-xl font-extrabold text-surface">{user.fullName}</h1>
+                <p className="mt-0.5 text-xs text-surface/85">{maskedPhone}</p>
+                <span className="mt-2 rounded-full border border-brand-gold/50 bg-surface/10 px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-surface">
+                  {user.role.replace(/_/g, ' ')}
+                </span>
+              </div>
+            </div>
+          </header>
+        )}
+
+        <MobileNotificationBanner
+          item={notifs.banner}
+          onOpen={() => {
+            if (notifs.banner) notifs.markRead(notifs.banner.id);
+            setNotifsOpen(true);
+          }}
+          onDismiss={notifs.dismissBanner}
+        />
+
+        <NotificationsDrawer
+          open={notifsOpen}
+          items={notifs.items}
+          readSet={notifs.readSet}
+          unreadCount={notifs.unreadCount}
+          onClose={() => setNotifsOpen(false)}
+          onMarkRead={notifs.markRead}
+          onMarkAllRead={notifs.markAllRead}
+          onSelectTab={setActiveTab}
+        />
+
+        <main className="mx-auto w-full max-w-7xl flex-1 space-y-5 px-4 pb-28 pt-5 md:px-6 md:pb-8">
+          {toast && (
+            <div role="status" className="rounded-xl border border-success/30 bg-success/15 px-4 py-2.5 text-sm font-bold text-brand-green">
+              {toast}
+            </div>
+          )}
+
+          {currentTab === 'account' ? (
+            <AccountView user={user} onUserUpdated={onUserUpdated} notify={notify} />
+          ) : user.role === 'VENDOR' ? (
+            <VendorView
+              tab={currentTab}
+              notify={notify}
+              user={user}
+              unreadCount={notifs.unreadCount}
+              onOpenNotifs={() => setNotifsOpen(true)}
+              onNavigate={setActiveTab}
+            />
+          ) : user.role === 'DELIVERY_AGENT' ? (
+            <DeliveryView
+              tab={currentTab}
+              notify={notify}
+              user={user}
+              unreadCount={notifs.unreadCount}
+              onOpenNotifs={() => setNotifsOpen(true)}
+              onNavigate={setActiveTab}
+            />
+          ) : user.role === 'REFERRAL_AGENT' ? (
+            <ReferralView
+              tab={currentTab}
+              notify={notify}
+              user={user}
+              unreadCount={notifs.unreadCount}
+              onOpenNotifs={() => setNotifsOpen(true)}
+              onNavigate={setActiveTab}
+            />
+          ) : (
+            <AdminView section={currentTab} role={user.role} notify={notify} onNavigate={setActiveTab} />
+          )}
+        </main>
+
+        {/* Mobile Fixed Bottom Nav with raised circular center button */}
+        <nav
+          aria-label="Menyu kuu"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] shadow-card md:hidden"
+        >
+          <div className="flex items-center justify-around px-2 py-1.5">
+            {navItems.slice(0, 2).map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setActiveTab(id)}
+                className={`flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-bold ${
+                  currentTab === id ? 'text-brand-primary' : 'text-text-muted'
+                }`}
+              >
+                <Icon size={19} aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            ))}
+
+            <button
+              type="button"
+              aria-label={centerActionLabel}
+              title={centerActionLabel}
+              onClick={() => setActiveTab(centerActionTab)}
+              className={`-mt-6 grid size-14 shrink-0 place-items-center rounded-full border-4 border-app-bg text-surface shadow-card transition-colors ${
+                centerActive ? 'bg-brand-accent' : 'bg-brand-primary'
+              }`}
+            >
+              <Plus size={24} strokeWidth={2.5} aria-hidden="true" />
+            </button>
+
+            {navItems.slice(2, 4).map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setActiveTab(id)}
+                className={`flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-bold ${
+                  currentTab === id ? 'text-brand-primary' : 'text-text-muted'
+                }`}
+              >
+                <Icon size={19} aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+        </nav>
+      </div>
+    </div>
+  );
+}
