@@ -1,6 +1,5 @@
 import { RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { registerSW } from 'virtual:pwa-register';
 
 export function OfflineBanner() {
   const [online, setOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
@@ -59,11 +58,46 @@ const SW_VISIBILITY_THROTTLE_MS = 5 * 60_000;
 
 export function PwaUpdatePrompt() {
   const [needRefresh, setNeedRefresh] = useState(false);
-  const updateSwRef = useRef<((reloadPage?: boolean) => Promise<void>) | null>(null);
+  const waitingRef = useRef<ServiceWorker | null>(null);
 
   useEffect(() => {
+    if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+    let active = true;
     let regRef: ServiceWorkerRegistration | undefined;
     let lastChecked = Date.now();
+    let reloading = false;
+
+    const onControllerChange = () => {
+      if (reloading) return;
+      reloading = true;
+      window.location.reload();
+    };
+    navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+
+    const watchInstalling = (worker: ServiceWorker | null) => {
+      if (!worker) return;
+      worker.addEventListener('statechange', () => {
+        if (active && worker.state === 'installed' && navigator.serviceWorker.controller) {
+          waitingRef.current = worker;
+          setNeedRefresh(true);
+        }
+      });
+    };
+
+    const onUpdateFound = () => watchInstalling(regRef?.installing ?? null);
+
+    navigator.serviceWorker.register('/sw.js', { scope: '/' })
+      .then(registration => {
+        if (!active) return;
+        regRef = registration;
+        if (registration.waiting && navigator.serviceWorker.controller) {
+          waitingRef.current = registration.waiting;
+          setNeedRefresh(true);
+        }
+        registration.addEventListener('updatefound', onUpdateFound);
+      })
+      .catch(() => { /* ignore registration failures in unsupported contexts */ });
+
     const checkForUpdate = () => {
       if (!regRef || !navigator.onLine) return;
       const now = Date.now();
@@ -71,17 +105,6 @@ export function PwaUpdatePrompt() {
       lastChecked = now;
       void regRef.update().catch(() => {});
     };
-
-    const updateSW = registerSW({
-      immediate: true,
-      onNeedRefresh() {
-        setNeedRefresh(true);
-      },
-      onRegisteredSW(_swUrl, registration) {
-        regRef = registration;
-      },
-    });
-    updateSwRef.current = updateSW;
 
     const timer = window.setInterval(() => {
       if (regRef && navigator.onLine) {
@@ -94,11 +117,24 @@ export function PwaUpdatePrompt() {
       if (document.visibilityState === 'visible') checkForUpdate();
     };
     document.addEventListener('visibilitychange', onVisibility);
+
     return () => {
+      active = false;
+      regRef?.removeEventListener('updatefound', onUpdateFound);
+      navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, []);
+
+  function applyUpdate() {
+    const waiting = waitingRef.current;
+    if (waiting) {
+      waiting.postMessage({ type: 'SKIP_WAITING' });
+    } else {
+      window.location.reload();
+    }
+  }
 
   if (!needRefresh) return null;
 
@@ -120,7 +156,7 @@ export function PwaUpdatePrompt() {
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={() => void updateSwRef.current?.(true)}
+              onClick={applyUpdate}
               className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-primary px-4 text-xs font-bold text-surface hover:bg-brand-primary-dark"
             >
               Sasisha sasa
