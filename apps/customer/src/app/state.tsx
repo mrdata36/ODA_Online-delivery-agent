@@ -1,4 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { useI18n } from '../i18n/LanguageContext';
+import { translateOrderStatus, type Lang } from '../i18n/translations';
 import { api, ApiError, clearAuth, getToken, type CustomerOrder, type OrderStatus, type User } from '../lib/api';
 import { campuses, priceOf, type CampusId, type CartLine, type Item, type PaymentMethod } from '../lib/constants';
 import { useCatalog } from './catalog';
@@ -61,23 +63,11 @@ export const tzs = (amount: number) => `TZS ${money.format(Number.isFinite(amoun
 
 const terminalStatuses = new Set<OrderStatus>(['DELIVERED', 'CANCELLED', 'REJECTED']);
 export const isOrderActive = (status: OrderStatus) => !terminalStatuses.has(status);
-export const orderStatusLabel = (status: OrderStatus) => {
-  switch (status) {
-    case 'PENDING': return 'Inasubiri';
-    case 'ACCEPTED': return 'Imekubaliwa';
-    case 'PREPARING': return 'Inaandaliwa';
-    case 'READY': return 'Iko tayari';
-    case 'ASSIGNED': return 'Imechukuliwa na msafirishaji';
-    case 'PICKED_UP': return 'Imechukuliwa';
-    case 'OUT_FOR_DELIVERY': return 'Iko njiani';
-    case 'DELIVERED': return 'Imewasili';
-    case 'CANCELLED': return 'Imeghairiwa';
-    case 'REJECTED': return 'Imekataliwa';
-  }
-};
+export const orderStatusLabel = (status: OrderStatus, lang: Lang = 'sw') => translateOrderStatus(status, lang);
 
 type Draft = { landmark: string; notes: string; method: PaymentMethod };
 function useCustomerState() {
+  const { t } = useI18n();
   const { itemOf, restaurantOf, items, status: catalogStatus } = useCatalog();
   const [campusId, setCampusId] = useState<CampusId>(() => readSession('oda-campus', 'atc'));
   const [cart, setCart] = useState<CartLine[]>(readCart);
@@ -123,12 +113,12 @@ function useCustomerState() {
       const hasMissing = previous.some(line => !items.some(item => item.id === line.itemId));
       if (!hasMissing) return previous;
       setReorderNotices(notices => {
-        const msg = 'Baadhi ya bidhaa kwenye kikapu hazipatikani tena na zimeondolewa.';
+        const msg = t('cart.removedMissing');
         return notices.includes(msg) ? notices : [...notices, msg];
       });
       return previous.filter(line => items.some(item => item.id === line.itemId));
     });
-  }, [catalogStatus, items]);
+  }, [catalogStatus, items, t]);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 5000);
     return () => window.clearInterval(timer);
@@ -139,10 +129,10 @@ function useCustomerState() {
     api.me().then(profile => { if (current) setUser(profile); }).catch((cause: unknown) => {
       if (!current) return;
       if (cause instanceof ApiError && (cause.status === 401 || cause.status === 403)) clearAuth();
-      setAuthError(cause instanceof Error ? cause.message : 'Wasifu haukupatikana.');
+      setAuthError(cause instanceof Error ? cause.message : t('auth.profileUnavailable'));
     }).finally(() => { if (current) setAuthLoading(false); });
     return () => { current = false; };
-  }, [authVersion]);
+  }, [authVersion, t]);
 
   const refreshOrders = useCallback(async (silent = false) => {
     if (!getToken()) { setOrders([]); setOrdersError(''); setOrdersLoading(false); return; }
@@ -152,11 +142,11 @@ function useCustomerState() {
       setOrders(list);
       setOrdersError('');
     } catch (cause) {
-      if (!silent) setOrdersError(cause instanceof Error ? cause.message : 'Imeshindikana kupakia oda zako.');
+      if (!silent) setOrdersError(cause instanceof Error ? cause.message : t('orders.loadError'));
     } finally {
       if (!silent) setOrdersLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (!user) { setOrders([]); setOrdersError(''); return; }
@@ -175,7 +165,7 @@ function useCustomerState() {
       if (!next.length) setReorderNotices([]);
       return next;
     });
-    setCartFeedback(`${itemOf(itemId)?.name ?? 'Kikapu'}: kikapu kimesasishwa.`);
+    setCartFeedback(t('cart.updated', { name: itemOf(itemId)?.name ?? t('nav.cart') }));
   }
 
   function clearReorderNotices() {
@@ -200,27 +190,27 @@ function useCustomerState() {
       }
       const currentPrice = priceOf(item);
       if (Number.isFinite(orderItem.unitPriceTzs) && currentPrice !== orderItem.unitPriceTzs) {
-        priceChanges.push(`${item.name}: sasa ni ${tzs(currentPrice)} (awali ${tzs(orderItem.unitPriceTzs)})`);
+        priceChanges.push(t('cart.priceChangeLine', { name: item.name, now: tzs(currentPrice), old: tzs(orderItem.unitPriceTzs) }));
       }
     }
     const notices: string[] = [];
     const vendor = restaurantOf(order.vendor.id) ?? restaurantOf(order.vendor.slug);
     if (vendor && !vendor.isOpen) {
-      notices.push(`${vendor.name} imefungwa kwa sasa.`);
+      notices.push(t('cart.reorderClosed', { name: vendor.name }));
     }
     if (unavailableNames.length) {
-      notices.push(`Bidhaa zisizopatikana kwa sasa (hazijaongezwa): ${unavailableNames.join(', ')}.`);
+      notices.push(t('cart.reorderUnavailable', { items: unavailableNames.join(', ') }));
     }
     if (priceChanges.length) {
-      notices.push(`Bei zimebadilika: ${priceChanges.join('; ')}.`);
+      notices.push(t('cart.reorderPriceChanged', { changes: priceChanges.join('; ') }));
     }
     if (!added.length) {
-      showToast('Bidhaa za oda hii hazipatikani tena kwa sasa.');
+      showToast(t('cart.reorderNone'));
       return { ok: false, notices };
     }
     setCart(added);
     setReorderNotices(notices);
-    showToast(notices.length ? 'Kikapu kimesasishwa — kagua ilani.' : 'Bidhaa zimeongezwa kwenye kikapu.');
+    showToast(t(notices.length ? 'cart.reorderUpdated' : 'cart.reorderAdded'));
     return { ok: true, notices };
   }
 
@@ -261,11 +251,11 @@ function useCustomerState() {
   }
   async function placeOrder(): Promise<CustomerOrder> {
     if (!restaurant || !cart.length || !draft.landmark.trim()) {
-      throw new Error('Weka alama ya mahali pa kufikishia na hakikisha kikapu kina chakula.');
+      throw new Error(t('checkout.errOrderPre'));
     }
     const lines = cart.map(line => {
       const item = itemOf(line.itemId);
-      if (!item) throw new Error('Baadhi ya bidhaa kwenye kikapu hazipatikani tena. Tafadhali sasisha kikapu.');
+      if (!item) throw new Error(t('checkout.errMissingItem'));
       return {
         menuItemId: item.id,
         name: item.name,

@@ -1,6 +1,7 @@
 import { AlertCircle, ArrowLeft, BadgeCheck, ChefHat, Heart, ShoppingBag, Star } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
+import { useI18n } from '../i18n/LanguageContext';
 import type { Restaurant } from '../lib/constants';
 import { tzs, useCustomer } from './state';
 
@@ -57,16 +58,18 @@ export function RatingValue({ value, count }: { value: string; count?: number })
 }
 
 export function StarRating({ value, onChange }: { value: number; onChange: (n: number) => void }) {
-  return <div className="flex gap-1" role="radiogroup" aria-label="Kadiria oda">
-    {[1, 2, 3, 4, 5].map(n => <button key={n} type="button" role="radio" aria-checked={value === n} aria-label={`Nyota ${n}`} onClick={() => onChange(n)} className="grid size-11 place-items-center rounded-xl">
+  const { t } = useI18n();
+  return <div className="flex gap-1" role="radiogroup" aria-label={t('tracking.reviewAria')}>
+    {[1, 2, 3, 4, 5].map(n => <button key={n} type="button" role="radio" aria-checked={value === n} aria-label={t('tracking.starAria', { n })} onClick={() => onChange(n)} className="grid size-11 place-items-center rounded-xl">
       <Star size={30} className={n <= value ? 'fill-warning text-warning' : 'text-border'} />
     </button>)}
   </div>;
 }
 
 export function FoodPhoto({ src, className = '', alt = '', eager = false }: { src?: string | null; className?: string; alt?: string; eager?: boolean }) {
+  const { t } = useI18n();
   const [failed, setFailed] = useState(false);
-  return failed || !src ? <div className={`grid place-items-center bg-brand-primary/10 text-text ${className}`} aria-label="Picha haipatikani"><ChefHat size={28} aria-hidden="true" /></div>
+  return failed || !src ? <div className={`grid place-items-center bg-brand-primary/10 text-text ${className}`} aria-label={t('shell.imageUnavailable')}><ChefHat size={28} aria-hidden="true" /></div>
     : <img src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" onError={() => setFailed(true)} className={`block object-cover ${className}`} />;
 }
 
@@ -86,24 +89,27 @@ export function Empty({ title, detail, action }: { title: string; detail: string
 }
 
 export function ErrorMessage({ text, retry }: { text: string; retry?: () => void }) {
+  const { t } = useI18n();
   return <div role="alert" className="flex flex-col gap-2 rounded-xl border border-error/30 bg-error/5 px-3 py-2.5 text-sm text-text sm:flex-row sm:items-center">
     <div className="flex min-w-0 flex-1 items-start gap-2">
       <AlertCircle className="mt-0.5 shrink-0 text-error" size={18} aria-hidden="true" />
       <span className="min-w-0 flex-1 break-words">{text}</span>
     </div>
-    {retry && <button type="button" className={`${secondary} w-full shrink-0 sm:w-auto`} onClick={retry}>Jaribu tena</button>}
+    {retry && <button type="button" className={`${secondary} w-full shrink-0 sm:w-auto`} onClick={retry}>{t('shell.retry')}</button>}
   </div>;
 }
 
-export function Skeleton({ label = 'Inapakia…' }: { label?: string }) {
+export function Skeleton({ label }: { label?: string }) {
+  const { t } = useI18n();
   return <div role="status" className={`${panel} space-y-3 motion-safe:animate-pulse`}>
-    <span className="sr-only">{label}</span><div className="h-5 w-1/3 rounded bg-border" /><div className="h-4 w-2/3 rounded bg-border" /><div className="h-10 rounded-xl bg-background" />
+    <span className="sr-only">{label ?? t('shell.loading')}</span><div className="h-5 w-1/3 rounded bg-border" /><div className="h-4 w-2/3 rounded bg-border" /><div className="h-10 rounded-xl bg-background" />
   </div>;
 }
 
-export function VendorCardSkeleton({ label = 'Inapakia mgahawa…' }: { label?: string }) {
+export function VendorCardSkeleton({ label }: { label?: string }) {
+  const { t } = useI18n();
   return <div role="status" className="flex items-center gap-3 rounded-2xl border border-border bg-surface p-2.5 shadow-sm shadow-text/5 motion-safe:animate-pulse">
-    <span className="sr-only">{label}</span>
+    <span className="sr-only">{label ?? t('shell.loadingVendor')}</span>
     <div className="size-16 shrink-0 rounded-xl bg-border" />
     <div className="min-w-0 flex-1 space-y-2 py-0.5">
       <div className="h-4 w-2/3 rounded bg-border" />
@@ -113,9 +119,10 @@ export function VendorCardSkeleton({ label = 'Inapakia mgahawa…' }: { label?: 
   </div>;
 }
 
-export function RestaurantPageSkeleton({ label = 'Inapakia mgahawa…' }: { label?: string }) {
+export function RestaurantPageSkeleton({ label }: { label?: string }) {
+  const { t } = useI18n();
   return <div role="status" className="space-y-4 motion-safe:animate-pulse">
-    <span className="sr-only">{label}</span>
+    <span className="sr-only">{label ?? t('shell.loadingVendor')}</span>
     <div className="h-6 w-24 rounded-lg bg-border" />
     <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm shadow-text/5">
       <div className="h-40 w-full bg-border" />
@@ -139,8 +146,9 @@ export function RestaurantPageSkeleton({ label = 'Inapakia mgahawa…' }: { labe
 
 export function HeartButton({ id, name, className = '' }: { id: string; name: string; className?: string }) {
   const { favorites, toggleFavorite } = useCustomer();
+  const { t } = useI18n();
   const on = favorites.includes(id);
-  return <button type="button" aria-pressed={on} aria-label={on ? `Ondoa ${name} kwenye vipendwa` : `Weka ${name} kwenye vipendwa`}
+  return <button type="button" aria-pressed={on} aria-label={t(on ? 'home.favRemove' : 'home.favAdd', { name })}
     onClick={event => { event.preventDefault(); event.stopPropagation(); toggleFavorite(id); }}
     className={`grid size-11 place-items-center rounded-full ${className}`}>
     <Heart size={21} className={on ? 'fill-brand-primary text-brand-primary' : 'text-muted'} />
@@ -148,19 +156,21 @@ export function HeartButton({ id, name, className = '' }: { id: string; name: st
 }
 
 export function RestaurantCard({ restaurant, fee, km, eta }: { restaurant: Restaurant; fee: number; km?: number; eta?: [number, number] }) {
+  const { t } = useI18n();
   const hasDistance = typeof km === 'number' && Number.isFinite(km)
     && Array.isArray(eta) && Number.isFinite(eta[0]) && Number.isFinite(eta[1]);
   const zoneLabel = restaurant.zoneName.trim();
+  const areaLabel = restaurant.area === 'Vyuo' ? t('home.zone.vyuo') : t('home.zone.mtaani');
   return <div className="relative">
     <Link to={`/mgahawa/${restaurant.id}`} className="flex items-center gap-3 rounded-2xl border border-border/60 bg-surface p-2.5 pr-12 shadow-sm shadow-text/5 active:bg-background">
       <FoodPhoto src={restaurant.image} className={`aspect-square size-16 shrink-0 rounded-xl ${restaurant.isOpen ? '' : 'grayscale'}`} alt="" />
       <div className="min-w-0 flex-1 space-y-0.5">
         <div className="flex min-w-0 items-center gap-1.5">
           <h3 className="truncate text-base font-extrabold">{restaurant.name}</h3>
-          {!restaurant.isOpen && <span className="shrink-0 rounded-full border border-border bg-background px-2 py-0.5 text-[11px] font-bold text-muted">Imefungwa</span>}
+          {!restaurant.isOpen && <span className="shrink-0 rounded-full border border-border bg-background px-2 py-0.5 text-[11px] font-bold text-muted">{t('vendor.closed')}</span>}
         </div>
-        <p className="truncate text-sm text-muted">{restaurant.cuisine ? `${restaurant.cuisine} · ` : ''}{restaurant.area}</p>
-        {hasDistance ? <p className="truncate text-sm font-bold text-brand-secondary">{`${km.toFixed(1)} km • ${eta[0]}–${eta[1]} dk`}</p>
+        <p className="truncate text-sm text-muted">{restaurant.cuisine ? `${restaurant.cuisine} · ` : ''}{areaLabel}</p>
+        {hasDistance ? <p className="truncate text-sm font-bold text-brand-secondary">{`${km.toFixed(1)} km • ${eta[0]}–${eta[1]} ${t('shell.minUnit')}`}</p>
           : zoneLabel ? <p className="truncate text-sm font-bold text-brand-secondary">{zoneLabel}</p> : null}
         <p className="flex flex-wrap items-center gap-x-3 text-sm font-semibold"><RatingValue value={restaurant.rating} /><span className="whitespace-nowrap tabular-nums">{tzs(fee)}</span></p>
       </div>

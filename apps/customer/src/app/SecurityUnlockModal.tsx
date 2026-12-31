@@ -1,5 +1,6 @@
 import { ArrowLeft, Delete, Lock } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
+import { useI18n } from '../i18n/LanguageContext';
 import { api } from '../lib/api';
 import { resolveMediaUrl } from '../lib/image';
 
@@ -44,6 +45,7 @@ export function SecurityUnlockModal({
   onVerified: () => void;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const [userName, setUserName] = useState('ODA');
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [maskedPhone, setMaskedPhone] = useState('+255 ••• ••• •••');
@@ -94,11 +96,11 @@ export function SecurityUnlockModal({
         onClose();
       } catch (cause) {
         setDigits('');
-        const msg = cause instanceof Error ? cause.message : 'PIN si sahihi. Jaribu tena.';
+        const msg = cause instanceof Error ? cause.message : t('pin.invalid');
         if (msg.toLowerCase().includes('hujaweka')) {
           setHasPin(false);
           setMode('setup');
-          setInfo('Weka PIN yako mpya ya tarakimu 4 kwa usalama.');
+          setInfo(t('pin.setupPrompt'));
         } else {
           setError(msg);
         }
@@ -118,7 +120,7 @@ export function SecurityUnlockModal({
     if (mode === 'setup-confirm') {
       if (pin !== firstPin) {
         setDigits('');
-        setError('PIN hazifanani. Jaribu tena.');
+        setError(t('pin.mismatch'));
         return;
       }
       setBusy(true);
@@ -129,7 +131,7 @@ export function SecurityUnlockModal({
         onClose();
       } catch (cause) {
         setDigits('');
-        setError(cause instanceof Error ? cause.message : 'Imeshindikana kuhifadhi PIN.');
+        setError(cause instanceof Error ? cause.message : t('pin.saveError'));
       } finally {
         setBusy(false);
       }
@@ -146,7 +148,7 @@ export function SecurityUnlockModal({
     if (mode === 'reset-confirm') {
       if (pin !== firstPin) {
         setDigits('');
-        setError('PIN hazifanani. Jaribu tena.');
+        setError(t('pin.mismatch'));
         return;
       }
       setBusy(true);
@@ -157,7 +159,7 @@ export function SecurityUnlockModal({
         onClose();
       } catch (cause) {
         setDigits('');
-        setError(cause instanceof Error ? cause.message : 'OTP au PIN si sahihi.');
+        setError(cause instanceof Error ? cause.message : t('pin.otpOrPinInvalid'));
       } finally {
         setBusy(false);
       }
@@ -189,9 +191,9 @@ export function SecurityUnlockModal({
       setOtp('');
       setDigits('');
       setMode('reset-otp');
-      setInfo(`OTP ya tarakimu 6 imetumwa kwenye WhatsApp ${res.maskedPhone}.`);
+      setInfo(t('pin.otpSent', { phone: res.maskedPhone }));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Imeshindikana kutuma OTP.');
+      setError(cause instanceof Error ? cause.message : t('pin.otpSendError'));
     } finally {
       setBusy(false);
     }
@@ -200,7 +202,7 @@ export function SecurityUnlockModal({
   function submitOtpStep(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!/^\d{6}$/.test(otp)) {
-      setError('Ingiza OTP ya tarakimu 6.');
+      setError(t('pin.otpInvalid'));
       return;
     }
     setError('');
@@ -210,10 +212,10 @@ export function SecurityUnlockModal({
 
   const isSetup = mode === 'setup' || mode === 'setup-confirm';
   const headingPrefix = mode === 'setup' || mode === 'reset-pin'
-    ? 'Weka '
+    ? t('pin.setPrefix')
     : mode === 'setup-confirm' || mode === 'reset-confirm'
-      ? 'Rudia '
-      : 'Ingiza ';
+      ? t('pin.repeatPrefix')
+      : t('pin.enterPrefix');
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-text/50 p-0 sm:p-4" onClick={onClose}>
@@ -227,8 +229,8 @@ export function SecurityUnlockModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Rudi"
-            className="grid size-10 -ml-2 place-items-center rounded-full text-brand-secondary hover:bg-background"
+            aria-label={t('shell.back')}
+            className="grid size-11 -ml-2 place-items-center rounded-full text-brand-secondary hover:bg-background"
           >
             <ArrowLeft size={22} aria-hidden="true" />
           </button>
@@ -238,12 +240,12 @@ export function SecurityUnlockModal({
             <h2 className="text-2xl font-extrabold tracking-tight text-brand-secondary">
               {headingPrefix}
               <span className="text-brand-primary">PIN</span>
-              {' Yako'}
+              {t('pin.yourPin')}
             </h2>
             <p className="text-sm text-muted">
               {mode === 'reset-otp'
-                ? `Ingiza OTP ya tarakimu 6 iliyotumwa kwa ${maskedPhone}.`
-                : `Kwa usalama wako, ${isSetup ? 'unda' : 'ingiza'} PIN ya ${maskedPhone}.`}
+                ? t('pin.subtitleOtp', { phone: maskedPhone })
+                : t(isSetup ? 'pin.subtitleSetup' : 'pin.subtitleUnlock', { phone: maskedPhone })}
             </p>
           </div>
 
@@ -282,7 +284,7 @@ export function SecurityUnlockModal({
                 setOtp(e.target.value.replace(/\D/g, '').slice(0, 6));
               }}
               placeholder="000000"
-              aria-label="OTP ya tarakimu 6"
+              aria-label={t('pin.otpAria')}
               className="min-h-14 w-full rounded-2xl border-2 border-brand-secondary bg-background text-center font-mono text-2xl font-black tracking-[0.45em] text-text focus:outline-none focus:ring-2 focus:ring-brand-secondary/25"
             />
             <button
@@ -290,7 +292,7 @@ export function SecurityUnlockModal({
               disabled={otp.length !== 6}
               className="min-h-12 w-full rounded-full bg-brand-secondary text-sm font-bold text-surface disabled:opacity-45"
             >
-              Endelea Kuweka PIN Mpya
+              {t('pin.continueNewPin')}
             </button>
             <button
               type="button"
@@ -298,13 +300,13 @@ export function SecurityUnlockModal({
               onClick={() => void startForgotPin()}
               className="block w-full text-center text-xs font-bold text-brand-secondary hover:underline"
             >
-              Tuma tena OTP
+              {t('pin.resendOtp')}
             </button>
           </form>
         ) : (
           <div className="mt-5 space-y-5">
             {/* 4 square digit boxes with dual active cue (gold border + tint fill/ring + pulsing cursor) */}
-            <div className="flex items-center justify-center gap-3" aria-label="PIN tarakimu 4">
+            <div className="flex items-center justify-center gap-3" aria-label={t('pin.digitsAria')}>
               {[0, 1, 2, 3].map(idx => {
                 const filled = idx < digits.length;
                 const active = idx === digits.length;
@@ -332,7 +334,7 @@ export function SecurityUnlockModal({
 
             <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted">
               <Lock size={13} className="shrink-0 text-brand-secondary" aria-hidden="true" />
-              <span>ODA haitakuomba kushiriki PIN yako na mtu yeyote.</span>
+              <span>{t('pin.neverShare')}</span>
             </p>
 
             <div className="grid grid-cols-3 gap-3">
@@ -360,7 +362,7 @@ export function SecurityUnlockModal({
                 type="button"
                 disabled={busy || !digits.length}
                 onClick={backspace}
-                aria-label="Futa tarakimu"
+                aria-label={t('pin.deleteDigit')}
                 className="grid min-h-14 place-items-center rounded-2xl text-brand-secondary hover:bg-background disabled:opacity-40"
               >
                 <Delete size={24} aria-hidden="true" />
@@ -374,7 +376,7 @@ export function SecurityUnlockModal({
                 onClick={() => void startForgotPin()}
                 className="block w-full pt-1 text-center text-sm font-bold text-brand-secondary hover:underline"
               >
-                Umesahau PIN?
+                {t('pin.forgot')}
               </button>
             )}
           </div>

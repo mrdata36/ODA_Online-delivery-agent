@@ -1,6 +1,7 @@
 import { Bell, Camera, ChevronRight, FileText, Gift, Globe, Headphones, Heart, LogIn, LogOut, Mail, MapPin, Phone, QrCode, ShieldCheck, UserRound, Users, Wallet } from 'lucide-react';
 import { useRef, useState, type ChangeEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { LanguageSwitcher, useI18n } from '../i18n/LanguageContext';
 import { api } from '../lib/api';
 import { resizeAvatarToBlob, resolveMediaUrl } from '../lib/image';
 import { paymentOptions } from '../lib/constants';
@@ -27,6 +28,7 @@ function formatMaskedPhone(phone?: string) {
 }
 
 export function Profile() {
+  const { t } = useI18n();
   const { user, authLoading, authError, retryAuth, logout, campus, favorites, paymentDetails, showToast } = useCustomer();
   const navigate = useNavigate();
   const [avatar, setAvatar] = useState<string>(() => (user?.avatarUrl ? resolveMediaUrl(user.avatarUrl, api.apiUrl) ?? '' : readAvatar()));
@@ -50,8 +52,8 @@ export function Profile() {
     ? (paymentDetails.phone ? `${paymentDetails.network} · ${paymentDetails.phone}` : `${paymentDetails.network} / Airtel Money / Mixx by Yas`)
     : (paymentOptions.find(option => option.id === 'cash')?.name ?? 'Cash on Delivery');
 
-  const displayPhone = user?.phone && !user.phone.startsWith('google:') ? user.phone : 'Hakuna namba ya simu';
-  const heroSub = user ? (formatMaskedPhone(user.phone) || user.email || campus.name) : 'Ingia ili kuhifadhi taarifa na oda zako';
+  const displayPhone = user?.phone && !user.phone.startsWith('google:') ? user.phone : t('profile.noPhone');
+  const heroSub = user ? (formatMaskedPhone(user.phone) || user.email || campus.name) : t('profile.guestSub');
 
   let agentApproved: boolean | null = null;
   try {
@@ -69,11 +71,11 @@ export function Profile() {
     if (!file) return;
     setAvatarError('');
     if (!file.type.startsWith('image/')) {
-      setAvatarError('Tafadhali chagua faili la picha.');
+      setAvatarError(t('profile.avatarTypeErr'));
       return;
     }
     if (file.size > 2.5 * 1024 * 1024) {
-      setAvatarError('Ukubwa wa picha usizidi 2.5 MB.');
+      setAvatarError(t('profile.avatarSizeErr'));
       return;
     }
     try {
@@ -82,13 +84,13 @@ export function Profile() {
         const { avatarUrl } = await api.uploadAvatar(resized);
         const fullUrl = resolveMediaUrl(avatarUrl, api.apiUrl) ?? avatarUrl;
         setAvatar(fullUrl);
-        showToast('Picha ya wasifu imepakiwa (256px)!');
+        showToast(t('profile.avatarUploaded'));
       } else {
         setAvatar(URL.createObjectURL(resized));
-        showToast('Picha imeonyeshwa. Ingia ili kuhifadhi kwenye akaunti yako.');
+        showToast(t('profile.avatarPreview'));
       }
     } catch (cause) {
-      setAvatarError(cause instanceof Error ? cause.message : 'Imeshindikana kupakia picha.');
+      setAvatarError(cause instanceof Error ? cause.message : t('profile.avatarUploadErr'));
     }
   }
 
@@ -102,12 +104,16 @@ export function Profile() {
         <div className="absolute inset-0 bg-gradient-to-b from-brand-secondary/90 to-brand-secondary/70" aria-hidden="true" />
 
         <div className="relative z-10 flex flex-col items-center">
-          <h1 className="text-lg font-extrabold tracking-tight text-surface">Wasifu</h1>
+          <div className="flex w-full items-center justify-between gap-2">
+            <span className="w-[92px]" aria-hidden="true" />
+            <h1 className="text-lg font-extrabold tracking-tight text-surface">{t('profile.title')}</h1>
+            <LanguageSwitcher variant="dark" />
+          </div>
 
-          <div className="relative mt-5">
+          <div className="relative mt-4">
             <div className="grid size-24 place-items-center overflow-hidden rounded-full bg-surface/15 ring-[3px] ring-warning">
               {avatar ? (
-                <img src={avatar} alt="Picha ya wasifu" loading="lazy" decoding="async" className="aspect-square h-full w-full object-cover" />
+                <img src={avatar} alt={t('profile.avatarAlt')} loading="lazy" decoding="async" className="aspect-square h-full w-full object-cover" />
               ) : (
                 <UserRound size={42} className="text-surface" aria-hidden="true" />
               )}
@@ -115,9 +121,9 @@ export function Profile() {
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              aria-label="Badili picha ya wasifu"
-              title="Badili picha ya wasifu"
-              className="absolute -bottom-1 -right-1 grid size-9 place-items-center rounded-full border-2 border-brand-secondary bg-surface text-brand-secondary shadow-md transition-transform active:scale-95"
+              aria-label={t('profile.changeAvatarAria')}
+              title={t('profile.changeAvatarAria')}
+              className="absolute -bottom-1 -right-1 grid size-11 place-items-center rounded-full border-2 border-brand-secondary bg-surface text-brand-secondary shadow-md transition-transform active:scale-95"
             >
               <Camera size={17} strokeWidth={2.25} aria-hidden="true" />
             </button>
@@ -132,17 +138,17 @@ export function Profile() {
           </div>
 
           <h2 className="mt-3.5 text-xl font-extrabold tracking-tight text-surface">
-            {user ? user.fullName : 'Karibu ODA'}
+            {user ? user.fullName : t('profile.welcome')}
           </h2>
           <p className="mt-0.5 text-sm font-medium text-surface/85">{heroSub}</p>
 
           {!user && !authLoading && (
             <div className="mt-4 flex items-center justify-center gap-2.5">
-              <Link to="/ingia" className="inline-flex min-h-10 items-center justify-center rounded-full bg-brand-primary px-5 text-sm font-bold text-surface hover:bg-brand-primary-dark">
-                Ingia
+              <Link to="/ingia" className="inline-flex min-h-11 items-center justify-center rounded-full bg-brand-primary px-5 text-sm font-bold text-surface hover:bg-brand-primary-dark">
+                {t('auth.signIn')}
               </Link>
-              <Link to="/jisajili" className="inline-flex min-h-10 items-center justify-center rounded-full border border-surface/40 px-5 text-sm font-bold text-surface hover:bg-surface/10">
-                Jisajili
+              <Link to="/jisajili" className="inline-flex min-h-11 items-center justify-center rounded-full border border-surface/40 px-5 text-sm font-bold text-surface hover:bg-surface/10">
+                {t('auth.signUp')}
               </Link>
             </div>
           )}
@@ -157,30 +163,30 @@ export function Profile() {
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <p className="text-sm font-extrabold text-text">Kuwa Wakala</p>
-              {agentApproved === true && <StatusPill tone="success">Active</StatusPill>}
-              {agentApproved === false && <StatusPill tone="warning">Inasubiri</StatusPill>}
+              <p className="text-sm font-extrabold text-text">{t('profile.agentCardTitle')}</p>
+              {agentApproved === true && <StatusPill tone="success">{t('profile.agentActive')}</StatusPill>}
+              {agentApproved === false && <StatusPill tone="warning">{t('profile.agentPending')}</StatusPill>}
             </div>
-            <p className="text-xs text-muted">Pata 5% ya oda ya kwanza</p>
+            <p className="text-xs text-muted">{t('profile.agentCardSub')}</p>
           </div>
           <button
             type="button"
             onClick={openWakala}
-            className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-full bg-brand-primary px-4 text-xs font-bold text-surface hover:bg-brand-primary-dark"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-brand-primary px-4 text-xs font-bold text-surface hover:bg-brand-primary-dark"
           >
-            {agentApproved === true ? 'Fungua' : agentApproved === false ? 'Angalia' : 'Anza'}
+            {t(agentApproved === true ? 'profile.open' : agentApproved === false ? 'profile.view' : 'profile.start')}
           </button>
         </div>
       </div>
 
       <div className="space-y-4 px-4 pt-5">
         {avatarError && <ErrorMessage text={avatarError} />}
-        {authLoading && <Skeleton label="Inapakia wasifu…" />}
+        {authLoading && <Skeleton label={t('shell.loadingProfile')} />}
         {authError && <ErrorMessage text={authError} retry={retryAuth} />}
 
         {/* Akaunti */}
         <section aria-labelledby="account-group-heading" className="space-y-1.5">
-          <h3 id="account-group-heading" className="px-1 text-xs font-extrabold uppercase tracking-wide text-muted">Akaunti</h3>
+          <h3 id="account-group-heading" className="px-1 text-xs font-extrabold uppercase tracking-wide text-muted">{t('profile.groupAccount')}</h3>
           <div className="divide-y divide-border/70 overflow-hidden rounded-2xl border border-border/60 bg-surface shadow-sm shadow-text/5">
             <div>
               <button
@@ -190,14 +196,14 @@ export function Profile() {
                 className="flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left hover:bg-background"
               >
                 <UserRound size={18} className="shrink-0 text-success" aria-hidden="true" />
-                <span className="min-w-0 flex-1 text-[14px] font-medium text-text">Taarifa Binafsi</span>
+                <span className="min-w-0 flex-1 text-[14px] font-medium text-text">{t('profile.personalInfo')}</span>
                 <ChevronRight size={17} className={`shrink-0 text-muted transition-transform ${showInfo ? 'rotate-90' : ''}`} aria-hidden="true" />
               </button>
               {showInfo && (
                 <div className="space-y-2 border-t border-border/60 bg-background/60 px-4 py-3 text-sm">
-                  <p className="flex items-center gap-2.5"><UserRound size={15} className="shrink-0 text-brand-secondary" aria-hidden="true" /><span>{user?.fullName ?? 'Hujaingia'}</span></p>
+                  <p className="flex items-center gap-2.5"><UserRound size={15} className="shrink-0 text-brand-secondary" aria-hidden="true" /><span>{user?.fullName ?? t('profile.notSignedIn')}</span></p>
                   <p className="flex items-center gap-2.5"><Phone size={15} className="shrink-0 text-brand-secondary" aria-hidden="true" /><span>{user ? displayPhone : '—'}</span></p>
-                  <p className="flex items-center gap-2.5 break-all"><Mail size={15} className="shrink-0 text-brand-secondary" aria-hidden="true" /><span>{user?.email ?? 'Hakuna barua pepe'}</span></p>
+                  <p className="flex items-center gap-2.5 break-all"><Mail size={15} className="shrink-0 text-brand-secondary" aria-hidden="true" /><span>{user?.email ?? t('profile.noEmail')}</span></p>
                   <p className="flex items-center gap-2.5"><MapPin size={15} className="shrink-0 text-brand-secondary" aria-hidden="true" /><span>{campus.name}</span></p>
                 </div>
               )}
@@ -206,7 +212,7 @@ export function Profile() {
             <Link to="/malipo-kwanza" className="flex min-h-12 items-center gap-3 px-4 py-3 hover:bg-background">
               <Wallet size={18} className="shrink-0 text-success" aria-hidden="true" />
               <span className="min-w-0 flex-1">
-                <span className="block text-[14px] font-medium text-text">Njia ya Malipo</span>
+                <span className="block text-[14px] font-medium text-text">{t('profile.paymentMethod')}</span>
                 <span className="block truncate text-xs text-muted">{paymentLabel}</span>
               </span>
               <ChevronRight size={17} className="shrink-0 text-muted" aria-hidden="true" />
@@ -221,7 +227,7 @@ export function Profile() {
               >
                 <Heart size={18} className={`shrink-0 text-brand-primary ${liked.length ? 'fill-brand-primary' : ''}`} aria-hidden="true" />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[14px] font-medium text-text">Migahawa Pendwa (Vipendwa)</span>
+                  <span className="block text-[14px] font-medium text-text">{t('profile.favorites')}</span>
                 </span>
                 {liked.length > 0 && <span className="text-xs font-bold text-muted">{liked.length}</span>}
                 <ChevronRight size={17} className={`shrink-0 text-muted transition-transform ${showFavorites ? 'rotate-90' : ''}`} aria-hidden="true" />
@@ -234,9 +240,9 @@ export function Profile() {
                     ))
                   ) : (
                     <Empty
-                      title="Hakuna vipendwa bado"
-                      detail="Gusa moyo kwenye mgahawa ili uuhifadhi hapa na uagize tena kwa haraka."
-                      action={<Link to="/" className={`${primary} rounded-full`}>Angalia migahawa</Link>}
+                      title={t('profile.noFavsTitle')}
+                      detail={t('profile.noFavsDetail')}
+                      action={<Link to="/" className={`${primary} rounded-full`}>{t('cart.browseVendors')}</Link>}
                     />
                   )}
                 </div>
@@ -245,13 +251,13 @@ export function Profile() {
 
             <Link to="/qr?tab=myqr" className="flex min-h-12 items-center gap-3 px-4 py-3 hover:bg-background">
               <QrCode size={18} className="shrink-0 text-success" aria-hidden="true" />
-              <span className="min-w-0 flex-1 text-[14px] font-medium text-text">QR Yangu &amp; Scan</span>
+              <span className="min-w-0 flex-1 text-[14px] font-medium text-text">{t('profile.qrAndScan')}</span>
               <ChevronRight size={17} className="shrink-0 text-muted" aria-hidden="true" />
             </Link>
 
             <Link to="/wakala" className="flex min-h-12 items-center gap-3 px-4 py-3 hover:bg-background">
               <Gift size={18} className="shrink-0 text-success" aria-hidden="true" />
-              <span className="min-w-0 flex-1 text-[14px] font-medium text-text">Alika Marafiki</span>
+              <span className="min-w-0 flex-1 text-[14px] font-medium text-text">{t('profile.inviteFriends')}</span>
               <ChevronRight size={17} className="shrink-0 text-muted" aria-hidden="true" />
             </Link>
           </div>
@@ -259,11 +265,11 @@ export function Profile() {
 
         {/* Usalama */}
         <section aria-labelledby="security-group-heading" className="space-y-1.5">
-          <h3 id="security-group-heading" className="px-1 text-xs font-extrabold uppercase tracking-wide text-muted">Usalama</h3>
+          <h3 id="security-group-heading" className="px-1 text-xs font-extrabold uppercase tracking-wide text-muted">{t('profile.groupSecurity')}</h3>
           <div className="divide-y divide-border/70 overflow-hidden rounded-2xl border border-border/60 bg-surface shadow-sm shadow-text/5">
             <Link to="/ruhusa" className="flex min-h-12 items-center gap-3 px-4 py-3 hover:bg-background">
               <ShieldCheck size={18} className="shrink-0 text-success" aria-hidden="true" />
-              <span className="min-w-0 flex-1 text-[14px] font-medium text-text">Ruhusa &amp; Faragha</span>
+              <span className="min-w-0 flex-1 text-[14px] font-medium text-text">{t('profile.permsAndPrivacy')}</span>
               <ChevronRight size={17} className="shrink-0 text-muted" aria-hidden="true" />
             </Link>
           </div>
@@ -271,22 +277,19 @@ export function Profile() {
 
         {/* Mapendeleo */}
         <section aria-labelledby="prefs-group-heading" className="space-y-1.5">
-          <h3 id="prefs-group-heading" className="px-1 text-xs font-extrabold uppercase tracking-wide text-muted">Mapendeleo</h3>
+          <h3 id="prefs-group-heading" className="px-1 text-xs font-extrabold uppercase tracking-wide text-muted">{t('profile.groupPrefs')}</h3>
           <div className="divide-y divide-border/70 overflow-hidden rounded-2xl border border-border/60 bg-surface shadow-sm shadow-text/5">
-            <button
-              type="button"
-              onClick={() => showToast('Lugha ya sasa: Kiswahili')}
-              className="flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left hover:bg-background"
-            >
-              <Globe size={18} className="shrink-0 text-success" aria-hidden="true" />
-              <span className="min-w-0 flex-1 text-[14px] font-medium text-text">Lugha</span>
-              <span className="text-xs font-semibold text-muted">Kiswahili</span>
-              <ChevronRight size={17} className="shrink-0 text-muted" aria-hidden="true" />
-            </button>
+            <div className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-2.5">
+              <div className="flex min-w-0 items-center gap-3">
+                <Globe size={18} className="shrink-0 text-success" aria-hidden="true" />
+                <span className="text-[14px] font-medium text-text">{t('lang.label')}</span>
+              </div>
+              <LanguageSwitcher variant="light" />
+            </div>
 
             <Link to="/ruhusa" className="flex min-h-12 items-center gap-3 px-4 py-3 hover:bg-background">
               <Bell size={18} className="shrink-0 text-success" aria-hidden="true" />
-              <span className="min-w-0 flex-1 text-[14px] font-medium text-text">Taarifa (Notifications)</span>
+              <span className="min-w-0 flex-1 text-[14px] font-medium text-text">{t('profile.notifications')}</span>
               <span className="text-xs font-semibold text-muted">WhatsApp</span>
               <ChevronRight size={17} className="shrink-0 text-muted" aria-hidden="true" />
             </Link>
@@ -295,31 +298,31 @@ export function Profile() {
 
         {/* Msaada */}
         <section aria-labelledby="support-group-heading" className="space-y-1.5">
-          <h3 id="support-group-heading" className="px-1 text-xs font-extrabold uppercase tracking-wide text-muted">Msaada</h3>
+          <h3 id="support-group-heading" className="px-1 text-xs font-extrabold uppercase tracking-wide text-muted">{t('profile.groupSupport')}</h3>
           <div className="divide-y divide-border/70 overflow-hidden rounded-2xl border border-border/60 bg-surface shadow-sm shadow-text/5">
             <button
               type="button"
-              onClick={() => showToast('Kituo cha Msaada: +255618408568')}
+              onClick={() => showToast(t('profile.helpToast'))}
               className="flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left hover:bg-background"
             >
               <Headphones size={18} className="shrink-0 text-success" aria-hidden="true" />
-              <span className="min-w-0 flex-1 text-[14px] font-medium text-text">Kituo cha Msaada</span>
+              <span className="min-w-0 flex-1 text-[14px] font-medium text-text">{t('profile.helpCenter')}</span>
               <ChevronRight size={17} className="shrink-0 text-muted" aria-hidden="true" />
             </button>
 
             <button
               type="button"
-              onClick={() => showToast('Masharti ya Matumizi ya ODA')}
+              onClick={() => showToast(t('profile.termsToast'))}
               className="flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left hover:bg-background"
             >
               <FileText size={18} className="shrink-0 text-success" aria-hidden="true" />
-              <span className="min-w-0 flex-1 text-[14px] font-medium text-text">Masharti ya Matumizi</span>
+              <span className="min-w-0 flex-1 text-[14px] font-medium text-text">{t('profile.termsOfUse')}</span>
               <ChevronRight size={17} className="shrink-0 text-muted" aria-hidden="true" />
             </button>
 
             <Link to="/ruhusa" className="flex min-h-12 items-center gap-3 px-4 py-3 hover:bg-background">
               <ShieldCheck size={18} className="shrink-0 text-success" aria-hidden="true" />
-              <span className="min-w-0 flex-1 text-[14px] font-medium text-text">Sera ya Faragha</span>
+              <span className="min-w-0 flex-1 text-[14px] font-medium text-text">{t('profile.privacyPolicy')}</span>
               <ChevronRight size={17} className="shrink-0 text-muted" aria-hidden="true" />
             </Link>
           </div>
@@ -332,14 +335,14 @@ export function Profile() {
             onClick={logout}
             className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-error/40 bg-surface text-sm font-bold text-error hover:bg-error/5"
           >
-            <LogOut size={17} aria-hidden="true" /> Ondoka
+            <LogOut size={17} aria-hidden="true" /> {t('profile.logout')}
           </button>
         ) : (
           <Link
             to="/ingia"
             className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-brand-primary/40 bg-surface text-sm font-bold text-brand-primary hover:bg-brand-primary/5"
           >
-            <LogIn size={17} aria-hidden="true" /> Ingia kwenye akaunti
+            <LogIn size={17} aria-hidden="true" /> {t('profile.signInAccount')}
           </Link>
         )}
 
@@ -348,8 +351,8 @@ export function Profile() {
 
       {unlockModalOpen && (
         <SecurityUnlockModal
-          title="Fungua Kuwa Wakala"
-          subtitle="Weka PIN au Nenosiri la akaunti yako kabla ya kuingia kwenye dashibodi ya wakala."
+          title={t('profile.unlockAgentTitle')}
+          subtitle={t('profile.unlockAgentSub')}
           onVerified={() => {
             markWalletUnlocked(user?.id);
             navigate('/wakala');
