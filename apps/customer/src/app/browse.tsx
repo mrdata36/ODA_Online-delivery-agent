@@ -28,9 +28,17 @@ export function Home() {
   const [category, setCategory] = useState<HomeCategory | null>(null);
   const [zone, setZone] = useState<Zone>('near');
   const [campusOpen, setCampusOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const campusPickerRef = useRef<HTMLDivElement>(null);
   const campusBtnRef = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     if (!campusOpen) return;
@@ -88,6 +96,59 @@ export function Home() {
   const isNetwork = errorCode === 'NETWORK_ERROR';
   const isServer = errorCode === 'INTERNAL_ERROR' || errorStatus >= 500 || !error;
   return <div className="flex min-h-[calc(100dvh-5rem)] flex-col">
+    <div
+      className={`fixed left-1/2 top-0 z-40 w-full max-w-[430px] -translate-x-1/2 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] transition-colors duration-200 ${
+        scrolled
+          ? 'border-b border-border/60 bg-surface/95 pb-2.5 shadow-sm shadow-text/5 backdrop-blur-md'
+          : 'pointer-events-none pb-2'
+      }`}
+    >
+      <div ref={campusPickerRef} className="pointer-events-auto relative flex items-center gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5 rounded-2xl border border-border/60 bg-surface px-3 py-1.5 shadow-md shadow-text/10">
+          <Logo className="h-6 w-auto" />
+          <span className="h-6 w-px shrink-0 bg-border" aria-hidden="true" />
+          <button
+            ref={campusBtnRef}
+            type="button"
+            aria-haspopup="listbox"
+            aria-expanded={campusOpen}
+            aria-labelledby="zone-caption"
+            onClick={() => setCampusOpen(open => !open)}
+            className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-xl text-left"
+          >
+            <div className="min-w-0 flex-1">
+              <span id="zone-caption" className="block text-[11px] font-semibold leading-tight text-muted">{t('home.whereAreYou')}</span>
+              <span className="block truncate text-sm font-extrabold leading-tight text-text">{campus.name}</span>
+            </div>
+            <ChevronDown size={17} className={`ml-auto shrink-0 text-muted transition-transform duration-200 ${campusOpen ? 'rotate-180 text-brand-secondary' : ''}`} aria-hidden="true" />
+          </button>
+        </div>
+        <LanguageSwitcher variant="light" className="shadow-md shadow-text/10" />
+        {campusOpen && (
+          <div className="absolute inset-x-0 top-[calc(100%+8px)] z-50 rounded-2xl border border-border bg-surface p-1.5 shadow-xl shadow-text/15">
+            <ul role="listbox" aria-labelledby="zone-caption" className="space-y-1">
+              {campuses.map(x => {
+                const selected = x.id === campus.id;
+                return (
+                  <li key={x.id} role="option" aria-selected={selected}>
+                    <button
+                      type="button"
+                      onClick={() => { setCampusId(x.id as CampusId); setCampusOpen(false); }}
+                      className={`flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm transition-colors ${selected ? 'bg-brand-secondary/10 font-extrabold text-brand-secondary' : 'font-semibold text-text hover:bg-background'}`}
+                    >
+                      <MapPin size={16} className={`shrink-0 ${selected ? 'text-brand-primary' : 'text-muted'}`} aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate">{x.name}</span>
+                      {selected && <Check size={16} className="shrink-0 text-brand-secondary" aria-hidden="true" />}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+      </div>
+    </div>
+
     <section className="relative h-[340px] shrink-0">
       <div className="absolute inset-0 overflow-hidden">
         <MapBackdrop
@@ -97,51 +158,7 @@ export function Home() {
           onSelect={id => navigate(`/mgahawa/${id}`)}
         />
       </div>
-      <div className="pointer-events-none absolute inset-x-4 top-4 z-30 space-y-3">
-        <div ref={campusPickerRef} className="pointer-events-auto relative flex items-center gap-2">
-          <div className="flex min-w-0 flex-1 items-center gap-2.5 rounded-2xl border border-border/60 bg-surface px-3 py-1.5 shadow-md shadow-text/10">
-            <Logo className="h-6 w-auto" />
-            <span className="h-6 w-px shrink-0 bg-border" aria-hidden="true" />
-            <button
-              ref={campusBtnRef}
-              type="button"
-              aria-haspopup="listbox"
-              aria-expanded={campusOpen}
-              aria-labelledby="zone-caption"
-              onClick={() => setCampusOpen(open => !open)}
-              className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-xl text-left"
-            >
-              <div className="min-w-0 flex-1">
-                <span id="zone-caption" className="block text-[11px] font-semibold leading-tight text-muted">{t('home.whereAreYou')}</span>
-                <span className="block truncate text-sm font-extrabold leading-tight text-text">{campus.name}</span>
-              </div>
-              <ChevronDown size={17} className={`ml-auto shrink-0 text-muted transition-transform duration-200 ${campusOpen ? 'rotate-180 text-brand-secondary' : ''}`} aria-hidden="true" />
-            </button>
-          </div>
-          <LanguageSwitcher variant="light" className="shadow-md shadow-text/10" />
-          {campusOpen && (
-            <div className="absolute inset-x-0 top-[calc(100%+8px)] z-40 rounded-2xl border border-border bg-surface p-1.5 shadow-xl shadow-text/15">
-              <ul role="listbox" aria-labelledby="zone-caption" className="space-y-1">
-                {campuses.map(x => {
-                  const selected = x.id === campus.id;
-                  return (
-                    <li key={x.id} role="option" aria-selected={selected}>
-                      <button
-                        type="button"
-                        onClick={() => { setCampusId(x.id as CampusId); setCampusOpen(false); }}
-                        className={`flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm transition-colors ${selected ? 'bg-brand-secondary/10 font-extrabold text-brand-secondary' : 'font-semibold text-text hover:bg-background'}`}
-                      >
-                        <MapPin size={16} className={`shrink-0 ${selected ? 'text-brand-primary' : 'text-muted'}`} aria-hidden="true" />
-                        <span className="min-w-0 flex-1 truncate">{x.name}</span>
-                        {selected && <Check size={16} className="shrink-0 text-brand-secondary" aria-hidden="true" />}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          )}
-        </div>
+      <div className="pointer-events-none absolute inset-x-4 top-[82px] z-20">
         <div className="no-scrollbar pointer-events-auto flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label={t('home.categoriesAria')}>
           {homeCategories.map(name => <button key={name} type="button" aria-pressed={category === name} onClick={() => setCategory(category === name ? null : name)}
             className={`min-h-11 shrink-0 rounded-full px-3 text-sm font-bold shadow-md shadow-text/10 ${category === name ? 'bg-brand-secondary text-surface' : 'bg-surface text-text'}`}>{t(homeCategoryKeys[name])}</button>)}
@@ -178,7 +195,7 @@ export function Home() {
       </div>
       <button type="button" onClick={order} className={`${primary} min-h-12 w-full text-base`}>{t('home.orderNow')} <ArrowRight size={18} /></button>
 
-      <section ref={list} id="migahawa" tabIndex={-1} aria-labelledby="restaurant-title" className="scroll-mt-4 space-y-3 rounded-lg">
+      <section ref={list} id="migahawa" tabIndex={-1} aria-labelledby="restaurant-title" className="scroll-mt-24 space-y-3 rounded-lg">
         <div>
           <h2 id="restaurant-title" className="text-lg font-extrabold">{t('home.sectionTitle')}</h2>
           <p className="text-sm text-muted">{t('home.sectionSubtitle')}</p>
