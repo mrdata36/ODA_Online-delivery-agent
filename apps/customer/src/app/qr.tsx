@@ -240,7 +240,7 @@ export function QrScreen() {
             {/* Pure white rounded QR card */}
             <div className="mx-auto w-full max-w-[300px] rounded-3xl bg-surface px-6 py-6 text-center text-text shadow-2xl shadow-text/30">
               <div className="mb-3 flex justify-center">
-                <Logo className="size-14" />
+                <Logo className="h-9 w-auto" />
               </div>
               <div className="mx-auto flex justify-center">
                 <QrMatrix value={qrUrl} className="size-48" />

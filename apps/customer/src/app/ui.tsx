@@ -11,8 +11,18 @@ export const teal = 'inline-flex min-h-11 items-center justify-center gap-2 roun
 export const field = 'w-full min-h-11 rounded-xl border border-border bg-surface px-3 py-2.5 text-base text-text placeholder:text-muted focus:border-brand-secondary';
 export const panel = 'rounded-2xl border border-border/60 bg-surface p-4 shadow-md shadow-text/5';
 
-export function Logo({ className = 'size-10' }: { className?: string }) {
-  return <img src="/logo.png" alt="ODA" decoding="async" className={`${className} aspect-square shrink-0 rounded-xl object-contain`} />;
+export function Logo({ className = 'h-7 w-auto' }: { className?: string }) {
+  return (
+    <img
+      src="/logo-wordmark.png"
+      srcSet="/logo-wordmark.png 1x, /logo-wordmark@2x.png 2x, /logo-wordmark@3x.png 3x"
+      width={180}
+      height={93}
+      alt="ODA"
+      decoding="async"
+      className={`${className} shrink-0 object-contain`}
+    />
+  );
 }
 
 export type StatusTone = 'success' | 'warning' | 'info' | 'error' | 'neutral';

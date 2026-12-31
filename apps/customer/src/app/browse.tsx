@@ -98,7 +98,7 @@ export function Home() {
       <div className="pointer-events-none absolute inset-x-4 top-4 z-30 space-y-3">
         <div ref={campusPickerRef} className="pointer-events-auto relative flex items-center gap-2">
           <div className="flex min-w-0 flex-1 items-center gap-2.5 rounded-2xl border border-border/60 bg-surface px-3 py-1.5 shadow-md shadow-text/10">
-            <Logo className="size-8 shrink-0" />
+            <Logo className="h-6 w-auto shrink-0" />
             <span className="h-6 w-px shrink-0 bg-border" aria-hidden="true" />
             <button
               ref={campusBtnRef}

@@ -164,7 +164,7 @@ export function PhoneStep() {
     <TopBack to="/" label={t('error.goHome')} />
     <div className="flex flex-1 flex-col pt-4">
       <div className="mb-6 flex justify-center">
-        <Logo className="size-16" />
+        <Logo className="h-10 w-auto" />
       </div>
       <h1 className="text-3xl font-extrabold tracking-tight text-text">{t('auth.enterPhoneTitle')}</h1>
       <p className="mt-2 flex items-start gap-2 text-sm leading-relaxed text-muted">
@@ -791,7 +791,7 @@ export function PasswordAuth() {
   return <div className="flex min-h-screen flex-col bg-surface px-5 pb-8 pt-2">
     <TopBack to="/ingia" label={t('auth.backToOtp')} />
     <div className="flex flex-1 flex-col pt-3">
-      <div className="mb-4 flex justify-center"><Logo className="size-16" /></div>
+      <div className="mb-4 flex justify-center"><Logo className="h-10 w-auto" /></div>
       <h1 className="text-center text-2xl font-extrabold tracking-tight text-text">
         {t(isLogin ? 'auth.loginWithPassword' : 'auth.createAccountTitle')}
       </h1>

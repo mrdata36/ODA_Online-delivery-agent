@@ -43,7 +43,7 @@ function Shell() {
     <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-surface focus:p-3">{t('shell.skipToContent')}</a>
     <OfflineBanner />
     {!home && !profile && !fullScreen && <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-border/60 bg-surface px-4 py-2">
-      <Link to="/" aria-label={t('shell.homeAria')} className="inline-flex min-h-11 items-center"><Logo className="h-9 w-9" /></Link>
+      <Link to="/" aria-label={t('shell.homeAria')} className="inline-flex min-h-11 items-center"><Logo className="h-7 w-auto" /></Link>
       <LanguageSwitcher variant="light" />
     </header>}
     <main id="main" className={fullScreen ? '' : home || profile ? 'pb-24' : 'px-4 pb-28 pt-4'}><Outlet /></main>
@@ -77,7 +77,14 @@ function Splash() {
   }, []);
   if (phase === 'done') return null;
   return <div role="status" aria-label={t('shell.splashAria')} className={`fixed inset-0 z-[60] grid place-items-center bg-surface transition-opacity duration-300 motion-reduce:transition-none ${phase === 'fade' ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
-    <img src="/logo.png" alt="ODA" className="h-auto w-44 object-contain" />
+    <img
+      src="/logo-wordmark@2x.png"
+      srcSet="/logo-wordmark@2x.png 1x, /logo-wordmark@3x.png 2x"
+      width={360}
+      height={186}
+      alt="ODA"
+      className="h-auto w-44 object-contain"
+    />
   </div>;
 }
 
