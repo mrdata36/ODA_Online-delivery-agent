@@ -311,6 +311,12 @@ export const api = {
     isRedirecting = false;
     return data.user;
   },
+  async googleLogin(idToken: string) {
+    const data = await request<{ user: User; accessToken: string }>('/api/auth/google', { method: 'POST', body: { idToken } });
+    sessionStorage.setItem(tokenKey, data.accessToken);
+    isRedirecting = false;
+    return data.user;
+  },
   me: () => request<User>('/api/auth/me'),
 
   // Admin & Super Admin
