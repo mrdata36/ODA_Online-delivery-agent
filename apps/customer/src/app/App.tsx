@@ -2,7 +2,9 @@ import { ArrowUpRight, ClipboardList, House, ShoppingBag, UserRound } from 'luci
 import { useEffect, useState } from 'react';
 import { createBrowserRouter, Link, NavLink, Outlet, RouterProvider, useLocation, useSearchParams } from 'react-router';
 import { CatalogProvider } from './catalog';
+import { ErrorBoundary, RouteError } from './ErrorBoundary';
 import { CustomerProvider, useCustomer } from './state';
+import { OfflineBanner } from './SystemBanners';
 import { Empty, Logo, primary, Skeleton } from './ui';
 import { Home, RestaurantPage } from './browse';
 import { Cart, Checkout, Orders, Tracking } from './orders';
@@ -36,6 +38,7 @@ function Shell() {
 
   return <div className="relative mx-auto min-h-screen w-full max-w-[430px] overflow-x-clip bg-background shadow-xl">
     <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-surface focus:p-3">Nenda kwenye maudhui</a>
+    <OfflineBanner />
     {!home && !profile && !fullScreen && <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-border/60 bg-surface px-4 py-2">
       <Link to="/" aria-label="ODA Nyumbani" className="inline-flex min-h-11 items-center"><Logo className="h-9 w-9" /></Link>
     </header>}
@@ -75,10 +78,13 @@ function Splash() {
 
 function Root() { return <CatalogProvider><CustomerProvider><Splash /><Shell /></CustomerProvider></CatalogProvider>; }
 function NotFound() {
-  return <Empty title="Ukurasa haupatikani" detail="Kiungo hiki hakipo au kimebadilika." action={<Link to="/" className={primary}>Rudi Nyumbani <ArrowUpRight size={16} /></Link>} />;
+  return <div className="space-y-3 py-6">
+    <p className="mx-auto w-fit rounded-full bg-brand-secondary px-3 py-1 text-xs font-extrabold text-warning">404</p>
+    <Empty title="Ukurasa haupatikani" detail="Kiungo hiki hakipo au kimebadilika." action={<Link to="/" className={primary}>Rudi Nyumbani <ArrowUpRight size={16} /></Link>} />
+  </div>;
 }
 const router = createBrowserRouter([
-  { path: '/', Component: Root, HydrateFallback: Skeleton, children: [
+  { path: '/', Component: Root, errorElement: <RouteError />, HydrateFallback: Skeleton, children: [
     { index: true, Component: Home },
     { path: 'mgahawa/:id', Component: RestaurantPage },
     { path: 'kikapu', Component: Cart },
@@ -98,4 +104,4 @@ const router = createBrowserRouter([
   ] },
 ]);
 
-export default function App() { return <RouterProvider router={router} />; }
+export default function App() { return <ErrorBoundary><RouterProvider router={router} /></ErrorBoundary>; }

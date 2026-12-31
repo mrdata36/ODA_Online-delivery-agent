@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { MobileNotificationBanner, NotificationsDrawer, useNotifications } from './components/NotificationsCenter';
+import { OfflineBanner } from './components/SystemBanners';
 import { useShellMode } from './hooks/useShellMode';
 import {
   api, clearToken, consumeReturnTo, consumeSessionExpiredNotice, getToken,
@@ -149,18 +150,48 @@ export default function App() {
   }
 
   // Unauthenticated routes
+  const isKnownRoute = route.pathname === '/' || route.pathname === '/login';
+  if (!isKnownRoute) {
+    return (
+      <>
+        <OfflineBanner />
+        <div className="grid min-h-screen place-items-center bg-app-bg px-4 py-10">
+          <div className="w-full max-w-md space-y-4 rounded-3xl border border-border bg-surface p-7 text-center shadow-card">
+            <span className="mx-auto inline-flex rounded-full bg-brand-primary px-3 py-1 text-xs font-extrabold text-brand-gold">404</span>
+            <div className="space-y-1.5">
+              <h1 className="font-display text-xl font-extrabold text-text">Ukurasa haupatikani</h1>
+              <p className="text-sm text-text-muted">Kiungo hiki hakipo au kimebadilika. Rudi kwenye ukurasa mkuu wa ODA Management.</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate(user ? '/' : '/login', true)}
+              className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-brand-primary px-5 text-sm font-bold text-surface hover:bg-brand-green"
+            >
+              {user ? 'Rudi Nyumbani' : 'Nenda kwenye Ingia'}
+            </button>
+          </div>
+        </div>
+      </>
+    );
+  }
+
   if (!user) {
     const showLanding = (route.pathname === '/' && isDesktop && !isStandalone) || route.forceLanding;
     if (showLanding) {
       return (
-        <Suspense fallback={<div className="grid min-h-screen place-items-center bg-app-bg text-sm text-text-muted">Inapakia…</div>}>
-          <LandingPage onGoLogin={() => navigate('/login')} />
-        </Suspense>
+        <>
+          <OfflineBanner />
+          <Suspense fallback={<div className="grid min-h-screen place-items-center bg-app-bg text-sm text-text-muted">Inapakia…</div>}>
+            <LandingPage onGoLogin={() => navigate('/login')} />
+          </Suspense>
+        </>
       );
     }
 
     return (
-      <div className="grid min-h-screen place-items-center bg-app-bg px-4 py-8">
+      <>
+        <OfflineBanner />
+        <div className="grid min-h-screen place-items-center bg-app-bg px-4 py-8">
         <div className="w-full max-w-sm space-y-5 rounded-3xl border border-border bg-surface p-7 shadow-card">
           <div className="space-y-2 text-center">
             <img src="/logo.png" alt="ODA" className="mx-auto h-11 w-auto object-contain" />
@@ -215,20 +246,24 @@ export default function App() {
           <p className="text-center text-[11px] text-text-muted">API: {api.apiUrl}</p>
         </div>
       </div>
+      </>
     );
   }
 
   return (
-    <AuthenticatedShell
-      user={user}
-      onUserUpdated={setUser}
-      activeTab={activeTab}
-      setActiveTab={setActiveTab}
-      toast={toast}
-      forbiddenAlert={forbiddenAlert}
-      notify={notify}
-      logout={logout}
-    />
+    <>
+      <OfflineBanner />
+      <AuthenticatedShell
+        user={user}
+        onUserUpdated={setUser}
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        toast={toast}
+        forbiddenAlert={forbiddenAlert}
+        notify={notify}
+        logout={logout}
+      />
+    </>
   );
 }
 
