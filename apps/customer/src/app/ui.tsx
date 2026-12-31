@@ -12,17 +12,7 @@ export const field = 'w-full min-h-11 rounded-xl border border-border bg-surface
 export const panel = 'rounded-2xl border border-border/60 bg-surface p-4 shadow-md shadow-text/5';
 
 export function Logo({ className = 'h-7 w-auto' }: { className?: string }) {
-  return (
-    <img
-      src="/logo-wordmark.png"
-      srcSet="/logo-wordmark.png 1x, /logo-wordmark@2x.png 2x, /logo-wordmark@3x.png 3x"
-      width={180}
-      height={93}
-      alt="ODA"
-      decoding="async"
-      className={`${className} shrink-0 object-contain`}
-    />
-  );
+  return <img src="/logo.svg" alt="ODA" decoding="async" className={`${className} shrink-0 object-contain`} />;
 }
 
 export type StatusTone = 'success' | 'warning' | 'info' | 'error' | 'neutral';

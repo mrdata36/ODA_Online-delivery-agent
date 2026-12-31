@@ -53,15 +53,7 @@ export default function LandingPage({ onGoLogin }: { onGoLogin: () => void }) {
       <header className="sticky top-0 z-30 border-b border-border bg-surface/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3.5">
           <button type="button" onClick={() => scrollTo('nyumbani')} className="inline-flex min-h-11 items-center rounded-xl">
-            <img
-              src="/logo-wordmark.png"
-              srcSet="/logo-wordmark.png 1x, /logo-wordmark@2x.png 2x, /logo-wordmark@3x.png 3x"
-              width={180}
-              height={93}
-              alt="ODA"
-              decoding="async"
-              className="h-8 w-auto shrink-0 object-contain"
-            />
+            <img src="/logo.svg" alt="ODA" decoding="async" className="h-8 w-auto shrink-0 object-contain" />
           </button>
 
           <nav className="hidden items-center gap-6 text-sm font-semibold text-text-secondary md:flex" aria-label={t('landing.navAria')}>
@@ -310,16 +302,7 @@ export default function LandingPage({ onGoLogin }: { onGoLogin: () => void }) {
         <div className="mx-auto max-w-6xl px-5">
           <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
             <div className="space-y-3">
-              <img
-                src="/logo-wordmark.png"
-                srcSet="/logo-wordmark.png 1x, /logo-wordmark@2x.png 2x, /logo-wordmark@3x.png 3x"
-                width={180}
-                height={93}
-                alt="ODA"
-                loading="lazy"
-                decoding="async"
-                className="h-7 w-auto shrink-0 object-contain"
-              />
+              <img src="/logo.svg" alt="ODA" loading="lazy" decoding="async" className="h-7 w-auto shrink-0 object-contain" />
               <p className="max-w-xs text-xs leading-relaxed text-text-muted">
                 {t('landing.footerAbout')}
               </p>

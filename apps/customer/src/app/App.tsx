@@ -77,14 +77,7 @@ function Splash() {
   }, []);
   if (phase === 'done') return null;
   return <div role="status" aria-label={t('shell.splashAria')} className={`fixed inset-0 z-[60] grid place-items-center bg-surface transition-opacity duration-300 motion-reduce:transition-none ${phase === 'fade' ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
-    <img
-      src="/logo-wordmark@2x.png"
-      srcSet="/logo-wordmark@2x.png 1x, /logo-wordmark@3x.png 2x"
-      width={360}
-      height={186}
-      alt="ODA"
-      className="h-auto w-44 object-contain"
-    />
+    <img src="/logo.svg" alt="ODA" className="h-auto w-44 object-contain" />
   </div>;
 }
 

@@ -199,15 +199,7 @@ export default function App() {
         <div className="grid min-h-screen place-items-center bg-app-bg px-4 py-8">
         <div className="w-full max-w-sm space-y-5 rounded-3xl border border-border bg-surface p-7 shadow-card">
           <div className="flex items-center justify-between gap-3">
-            <img
-              src="/logo-wordmark.png"
-              srcSet="/logo-wordmark.png 1x, /logo-wordmark@2x.png 2x, /logo-wordmark@3x.png 3x"
-              width={180}
-              height={93}
-              alt="ODA"
-              decoding="async"
-              className="h-11 w-auto shrink-0 object-contain"
-            />
+            <img src="/logo.svg" alt="ODA" decoding="async" className="h-11 w-auto shrink-0 object-contain" />
             <LanguageSwitcher variant="light" />
           </div>
           <div className="space-y-1.5 text-center">
@@ -375,15 +367,7 @@ function AuthenticatedShell({
       <aside className="hidden w-64 shrink-0 flex-col justify-between border-r border-border bg-surface p-4 md:flex">
         <div className="space-y-6">
           <div className="flex flex-col items-start gap-2 px-1">
-            <img
-              src="/logo-wordmark.png"
-              srcSet="/logo-wordmark.png 1x, /logo-wordmark@2x.png 2x, /logo-wordmark@3x.png 3x"
-              width={180}
-              height={93}
-              alt="ODA"
-              decoding="async"
-              className="h-8 w-auto shrink-0 object-contain"
-            />
+            <img src="/logo.svg" alt="ODA" decoding="async" className="h-8 w-auto shrink-0 object-contain" />
             <span className="rounded-full bg-tint px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-brand-primary">
               {user.role}
             </span>
@@ -479,15 +463,7 @@ function AuthenticatedShell({
         {hasWalletHero ? null : hideMobileBanner ? (
           <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-border bg-surface px-3 py-2.5 md:hidden">
             <div className="flex min-w-0 items-center gap-2">
-              <img
-                src="/logo-wordmark.png"
-                srcSet="/logo-wordmark.png 1x, /logo-wordmark@2x.png 2x, /logo-wordmark@3x.png 3x"
-                width={180}
-                height={93}
-                alt="ODA"
-                decoding="async"
-                className="h-6 w-auto shrink-0 object-contain"
-              />
+              <img src="/logo.svg" alt="ODA" decoding="async" className="h-6 w-auto shrink-0 object-contain" />
               <span className="truncate font-display text-base font-extrabold text-text">{mobileTitle}</span>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
@@ -527,15 +503,7 @@ function AuthenticatedShell({
             <div className="relative z-10">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center rounded-xl bg-surface/95 px-2 py-1 shadow-card">
-                  <img
-                    src="/logo-wordmark.png"
-                    srcSet="/logo-wordmark.png 1x, /logo-wordmark@2x.png 2x, /logo-wordmark@3x.png 3x"
-                    width={180}
-                    height={93}
-                    alt="ODA"
-                    decoding="async"
-                    className="h-6 w-auto shrink-0 object-contain"
-                  />
+                  <img src="/logo.svg" alt="ODA" decoding="async" className="h-6 w-auto shrink-0 object-contain" />
                 </span>
                 <div className="flex items-center gap-1.5">
                   <LanguageSwitcher variant="dark" />
