@@ -69,6 +69,7 @@ function useCustomerState() {
   const [authError, setAuthError] = useState('');
   const [authVersion, setAuthVersion] = useState(0);
   const [cartFeedback, setCartFeedback] = useState('');
+  const [reorderNotices, setReorderNotices] = useState<string[]>([]);
   const [favorites, setFavorites] = useState<string[]>(() => readLocal('oda-favorites', []));
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [geo, setGeo] = useState<GeoStatus>('idle');
@@ -125,10 +126,59 @@ function useCustomerState() {
     setCart(previous => {
       const lines = reset ? [] : previous;
       const existing = lines.find(x => x.itemId === itemId);
-      if (!existing) return delta > 0 ? [...lines, { itemId, qty: delta }] : lines;
-      return lines.map(x => x.itemId === itemId ? { ...x, qty: Math.min(99, x.qty + delta) } : x).filter(x => x.qty > 0);
+      const next = !existing
+        ? (delta > 0 ? [...lines, { itemId, qty: delta }] : lines)
+        : lines.map(x => x.itemId === itemId ? { ...x, qty: Math.min(99, x.qty + delta) } : x).filter(x => x.qty > 0);
+      if (!next.length) setReorderNotices([]);
+      return next;
     });
     setCartFeedback(`${itemOf(itemId)?.name ?? 'Kikapu'}: kikapu kimesasishwa.`);
+  }
+
+  function clearReorderNotices() {
+    setReorderNotices([]);
+  }
+
+  function reorderFromOrder(order: CustomerOrder): { ok: boolean; notices: string[] } {
+    const added: CartLine[] = [];
+    const unavailableNames: string[] = [];
+    const priceChanges: string[] = [];
+    for (const orderItem of order.items) {
+      const item = itemOf(orderItem.menuItemId);
+      if (!item || item.unavailable) {
+        unavailableNames.push(orderItem.nameSnapshot);
+        continue;
+      }
+      const existing = added.find(line => line.itemId === item.id);
+      if (existing) {
+        existing.qty = Math.min(99, existing.qty + Math.max(1, orderItem.quantity));
+      } else {
+        added.push({ itemId: item.id, qty: Math.min(99, Math.max(1, orderItem.quantity)) });
+      }
+      const currentPrice = priceOf(item);
+      if (Number.isFinite(orderItem.unitPriceTzs) && currentPrice !== orderItem.unitPriceTzs) {
+        priceChanges.push(`${item.name}: sasa ni ${tzs(currentPrice)} (awali ${tzs(orderItem.unitPriceTzs)})`);
+      }
+    }
+    const notices: string[] = [];
+    const vendor = restaurantOf(order.vendor.id) ?? restaurantOf(order.vendor.slug);
+    if (vendor && !vendor.isOpen) {
+      notices.push(`${vendor.name} imefungwa kwa sasa.`);
+    }
+    if (unavailableNames.length) {
+      notices.push(`Bidhaa zisizopatikana kwa sasa (hazijaongezwa): ${unavailableNames.join(', ')}.`);
+    }
+    if (priceChanges.length) {
+      notices.push(`Bei zimebadilika: ${priceChanges.join('; ')}.`);
+    }
+    if (!added.length) {
+      showToast('Bidhaa za oda hii hazipatikani tena kwa sasa.');
+      return { ok: false, notices };
+    }
+    setCart(added);
+    setReorderNotices(notices);
+    showToast(notices.length ? 'Kikapu kimesasishwa — kagua ilani.' : 'Bidhaa zimeongezwa kwenye kikapu.');
+    return { ok: true, notices };
   }
 
   function showToast(message: string) {
@@ -192,6 +242,7 @@ function useCustomerState() {
     });
     setOrders(previous => [order, ...previous.filter(o => o.id !== order.id)]);
     setCart([]);
+    setReorderNotices([]);
     setDraft({ landmark: '', notes: '', method: paymentPref });
     return order;
   }
@@ -218,6 +269,7 @@ function useCustomerState() {
     paymentPref, setPaymentPref, paymentDetails, savePaymentDetails, toast, showToast, permissions, setPermissions, pendingRef, setPendingRef,
     favorites, toggleFavorite, coords, geo, locate,
     campus, setCampusId, cart, count, restaurant, subtotal, fee, changeItem, draft, setDraft, placeOrder,
+    reorderNotices, clearReorderNotices, reorderFromOrder,
     orders, ordersLoading, ordersError, refreshOrders, now, cancelOrder, active: orders.find(order => isOrderActive(order.status)),
     user, authError, authLoading, acceptUser, logout, retryAuth, cartFeedback,
   };

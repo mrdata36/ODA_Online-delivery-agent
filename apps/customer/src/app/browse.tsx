@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowRight, Bike, ChevronDown, ChevronRight, Clock3, LocateFixed, MapPin, Plus, Search, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Bike, ChevronDown, ChevronRight, Clock3, LocateFixed, MapPin, Plus, RotateCcw, Search, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { haversineKm, etaRange, type Point } from '../lib/geo';
@@ -12,13 +12,16 @@ type Zone = 'near' | 'vyuo' | 'mtaani';
 const zones: { id: Zone; label: string }[] = [{ id: 'near', label: 'Karibu nami' }, { id: 'vyuo', label: 'Vyuo' }, { id: 'mtaani', label: 'Mtaani' }];
 
 export function Home() {
-  const { campus, setCampusId, active, coords, geo, locate } = useCustomer();
+  const { campus, setCampusId, active, orders, user, reorderFromOrder, coords, geo, locate } = useCustomer();
   const { restaurants, items, status, error, reload } = useCatalog();
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<HomeCategory | null>(null);
   const [zone, setZone] = useState<Zone>('near');
   const list = useRef<HTMLElement>(null);
+  const reorderTarget = user && status === 'ready'
+    ? (orders.find(o => o.status === 'DELIVERED' && o.items.length > 0) ?? orders.find(o => o.items.length > 0) ?? null)
+    : null;
   const query = search.trim().toLocaleLowerCase('sw');
   const inArusha = coords ? restaurants.some(restaurant => restaurant.point && haversineKm(coords, restaurant.point) < 60) : false;
   const usingGps = Boolean(coords) && inArusha;
@@ -87,6 +90,20 @@ export function Home() {
         <span className="min-w-0 flex-1"><span className="block text-sm font-extrabold text-brand-leaf">Oda inaendelea</span><span className="block truncate text-sm">{active.orderRef} · {orderStatusLabel(active.status)}</span></span>
         <ChevronRight size={19} className="shrink-0 text-brand-leaf" />
       </Link>}
+      {reorderTarget && <section aria-label="Agiza tena" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-background p-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-extrabold uppercase tracking-wide text-brand-primary">Agiza tena</p>
+          <p className="truncate text-sm font-extrabold text-text">{reorderTarget.vendor.name}</p>
+          <p className="truncate text-xs text-muted">{reorderTarget.items.map(i => `${i.quantity}× ${i.nameSnapshot}`).join(', ')}</p>
+        </div>
+        <button
+          type="button"
+          className={`${secondary} shrink-0`}
+          onClick={() => { if (reorderFromOrder(reorderTarget).ok) navigate('/kikapu'); }}
+        >
+          <RotateCcw size={16} aria-hidden="true" /> Agiza tena
+        </button>
+      </section>}
       <div className="relative">
         <Search size={20} className="pointer-events-none absolute left-4 top-3.5 text-muted" />
         <input type="search" aria-label="Tafuta chakula au mgahawa" placeholder="Tafuta chakula au mgahawa" value={search} onChange={event => setSearch(event.target.value)}

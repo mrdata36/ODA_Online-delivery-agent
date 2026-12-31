@@ -1,4 +1,4 @@
-import { ArrowRight, Check, ChevronDown, ChevronRight, Clock3, KeyRound, Loader2, Lock, MapPin, Minus, Plus, ShieldCheck, Wallet, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Check, ChevronDown, ChevronRight, Clock3, KeyRound, Loader2, Lock, MapPin, Minus, Plus, RotateCcw, ShieldCheck, Wallet, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api, type CustomerOrder, type OrderStatus, type PaymentStatus } from '../lib/api';
@@ -21,11 +21,27 @@ const noCart = <Empty title="Kikapu chako kiko wazi" detail="Chagua chakula kwen
   action={<Link to="/" className={primary}>Angalia migahawa <ArrowRight size={17} /></Link>} />;
 
 export function Cart() {
-  const { cart, restaurant, subtotal, fee, changeItem, draft, setDraft } = useCustomer();
+  const { cart, restaurant, subtotal, fee, changeItem, draft, setDraft, reorderNotices, clearReorderNotices } = useCustomer();
   const { itemOf } = useCatalog();
   return <div className="space-y-4">
     <Title title="Kikapu" description={restaurant?.name ?? 'Bidhaa ulizochagua zitaonekana hapa.'} />
     {!cart.length ? noCart : <>
+      {reorderNotices.length > 0 && <div role="status" className="rounded-2xl border border-brand-primary/30 bg-brand-primary/5 p-3.5 text-sm text-text">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 flex-1 items-start gap-2">
+            <AlertTriangle size={18} className="mt-0.5 shrink-0 text-brand-primary" aria-hidden="true" />
+            <div className="min-w-0 space-y-1">
+              <p className="font-extrabold">Kagua kikapu chako</p>
+              <ul className="list-disc space-y-0.5 pl-4 text-xs text-text">
+                {reorderNotices.map((notice, index) => <li key={index} className="break-words">{notice}</li>)}
+              </ul>
+            </div>
+          </div>
+          <button type="button" onClick={clearReorderNotices} aria-label="Funga ilani" className="grid size-8 shrink-0 place-items-center rounded-full hover:bg-surface">
+            <X size={16} />
+          </button>
+        </div>
+      </div>}
       <section className={`${panel} divide-y divide-border`} aria-label="Bidhaa kwenye kikapu">
         {cart.map(line => {
           const item = itemOf(line.itemId);
@@ -280,7 +296,9 @@ function ActiveCard({ order }: { order: CustomerOrder }) {
 }
 
 export function Orders() {
-  const { orders, ordersLoading, ordersError, refreshOrders, active, user } = useCustomer();
+  const { orders, ordersLoading, ordersError, refreshOrders, active, user, reorderFromOrder } = useCustomer();
+  const { status: catalogStatus } = useCatalog();
+  const navigate = useNavigate();
   const [filter, setFilter] = useState<'all' | 'active' | 'past'>('all');
   const visible = orders.filter(order => {
     const isActive = isOrderActive(order.status);
@@ -303,20 +321,32 @@ export function Orders() {
         </div>
         {visible.length ? visible.map(order => {
           const cancelled = order.status === 'CANCELLED' || order.status === 'REJECTED';
-          return <Link to={`/oda/${order.orderRef}`} key={order.id} className={`${panel} flex items-center justify-between gap-3`}>
-            <div className="min-w-0">
-              <p className="text-sm font-bold text-brand-primary">{order.orderRef}</p>
-              <h3 className="mt-1 font-extrabold">{order.vendor.name}</h3>
-              <p className="mt-1 text-sm text-muted">{dateFmt.format(new Date(order.createdAt))}</p>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <div className="space-y-1.5 text-right">
-                <StatusPill tone={cancelled ? 'error' : 'success'}>{orderStatusLabel(order.status)}</StatusPill>
-                <p className="text-sm font-bold">{tzs(order.totalTzs)}</p>
+          const canReorder = catalogStatus === 'ready' && order.items.length > 0;
+          return <article key={order.id} className={`${panel} space-y-3`}>
+            <Link to={`/oda/${order.orderRef}`} className="flex items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-bold text-brand-primary">{order.orderRef}</p>
+                <h3 className="mt-1 truncate font-extrabold">{order.vendor.name}</h3>
+                <p className="mt-1 text-sm text-muted">{dateFmt.format(new Date(order.createdAt))}</p>
               </div>
-              <ChevronRight size={18} />
-            </div>
-          </Link>;
+              <div className="flex shrink-0 items-center gap-2">
+                <div className="space-y-1.5 text-right">
+                  <StatusPill tone={cancelled ? 'error' : 'success'}>{orderStatusLabel(order.status)}</StatusPill>
+                  <p className="whitespace-nowrap text-sm font-bold tabular-nums">{tzs(order.totalTzs)}</p>
+                </div>
+                <ChevronRight size={18} aria-hidden="true" />
+              </div>
+            </Link>
+            {canReorder && <div className="border-t border-border pt-2.5">
+              <button
+                type="button"
+                className={`${secondary} w-full`}
+                onClick={() => { if (reorderFromOrder(order).ok) navigate('/kikapu'); }}
+              >
+                <RotateCcw size={16} aria-hidden="true" /> Agiza tena
+              </button>
+            </div>}
+          </article>;
         }) : <Empty title="Hakuna oda hapa" detail="Oda zako zitaonekana hapa baada ya kuweka oda." action={<Link to="/" className={primary}>Angalia migahawa</Link>} />}
       </>
     )}
@@ -325,7 +355,9 @@ export function Orders() {
 
 export function Tracking() {
   const { ref } = useParams();
-  const { orders, cancelOrder, user } = useCustomer();
+  const navigate = useNavigate();
+  const { orders, cancelOrder, user, reorderFromOrder } = useCustomer();
+  const { status: catalogStatus } = useCatalog();
   const [liveOrder, setLiveOrder] = useState<CustomerOrder | null>(() => orders.find(entry => entry.orderRef === ref || entry.id === ref) ?? null);
   const [loading, setLoading] = useState(() => !liveOrder);
   const [error, setError] = useState('');
@@ -465,6 +497,15 @@ export function Tracking() {
           </>
         )}
       </section>
+    )}
+    {!isOrderActive(order.status) && catalogStatus === 'ready' && order.items.length > 0 && (
+      <button
+        type="button"
+        className={`${secondary} w-full`}
+        onClick={() => { if (reorderFromOrder(order).ok) navigate('/kikapu'); }}
+      >
+        <RotateCcw size={17} aria-hidden="true" /> Agiza tena
+      </button>
     )}
     {canShowCancel && (
       <>
