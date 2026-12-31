@@ -158,8 +158,8 @@ export function Profile() {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <p className="text-sm font-extrabold text-text">Kuwa Wakala</p>
-              {agentApproved === true && <StatusPill>Active</StatusPill>}
-              {agentApproved === false && <StatusPill tone="neutral">Inasubiri</StatusPill>}
+              {agentApproved === true && <StatusPill tone="success">Active</StatusPill>}
+              {agentApproved === false && <StatusPill tone="warning">Inasubiri</StatusPill>}
             </div>
             <p className="text-xs text-muted">Pata 5% ya oda ya kwanza</p>
           </div>

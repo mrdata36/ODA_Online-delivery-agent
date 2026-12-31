@@ -5,7 +5,7 @@ import { api, type ReferralMeData, type ReferralPayoutStatus } from '../lib/api'
 import { AgentPinGate, isAgentPinUnlocked } from './agentPin';
 import { markWalletUnlocked, SecurityUnlockModal } from './SecurityUnlockModal';
 import { mobileNetworks, tzs, useCustomer, type MobileNetwork } from './state';
-import { Empty, ErrorMessage, field, panel, primary, Skeleton, StatusPill } from './ui';
+import { Empty, ErrorMessage, field, panel, primary, Skeleton, StatusPill, type StatusTone } from './ui';
 
 const avatarKey = 'oda-avatar';
 const fmtDate = (iso: string) => new Intl.DateTimeFormat('sw-TZ', { dateStyle: 'medium', timeZone: 'Africa/Dar_es_Salaam' }).format(new Date(iso));
@@ -19,9 +19,9 @@ function toTzPhone(raw: string) {
   return /^[1-9][0-9]{8}$/.test(digits) ? `+255${digits}` : null;
 }
 
-const payoutTone: Record<ReferralPayoutStatus, 'neutral' | 'success' | 'error'> = {
-  REQUESTED: 'neutral',
-  APPROVED: 'success',
+const payoutTone: Record<ReferralPayoutStatus, StatusTone> = {
+  REQUESTED: 'warning',
+  APPROVED: 'info',
   PAID: 'success',
   REJECTED: 'error',
 };
@@ -343,7 +343,7 @@ export function ReferralAgentPage() {
           <section className={`${panel} space-y-3`}>
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-extrabold">Hali ya Ombi</h2>
-              <StatusPill tone="neutral">Inasubiri idhini ya Admin</StatusPill>
+              <StatusPill tone="warning">Inasubiri idhini ya Admin</StatusPill>
             </div>
             <p className="flex items-start gap-2 text-sm text-muted">
               <Clock3 size={18} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />

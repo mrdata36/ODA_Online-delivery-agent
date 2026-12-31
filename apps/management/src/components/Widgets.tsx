@@ -110,23 +110,43 @@ export function PaginationControls({
   );
 }
 
-export function StatusPill({ status }: { status: string }) {
-  const good = ['DELIVERED', 'PAID', 'APPROVED', 'AVAILABLE', 'CONVERTED', 'RESOLVED', 'WAZI', 'ONLINE', 'IMEKAMILIKA'].includes(status.toUpperCase());
-  const bad = ['CANCELLED', 'REJECTED', 'VOIDED', 'SUSPENDED', 'IMEISHA', 'IMEGHAIRIWA'].includes(status.toUpperCase());
-  const gold = ['PENDING', 'INASUBIRI', 'INAPIKWA', 'DELAYED', 'IMECHELEWA'].includes(status.toUpperCase());
-  const cls = good
-    ? 'bg-success/15 text-brand-green border-success/30'
-    : bad
-      ? 'bg-error/10 text-error border-error/25'
-      : gold
-        ? 'bg-warning/15 text-text border-warning/40'
-        : 'bg-tint text-brand-primary border-border';
+export type StatusTone = 'success' | 'warning' | 'info' | 'error' | 'neutral';
+
+export function statusToneOf(status: string): StatusTone {
+  const key = status.trim().toUpperCase();
+  if (['DELIVERED', 'PAID', 'APPROVED', 'AVAILABLE', 'CONVERTED', 'RESOLVED', 'WAZI', 'ONLINE', 'ACTIVE', 'IMEKAMILIKA'].includes(key)) {
+    return 'success';
+  }
+  if (['CANCELLED', 'REJECTED', 'VOIDED', 'SUSPENDED', 'IMEISHA', 'IMEFUNGWA', 'IMEGHAIRIWA', 'REFUNDED'].includes(key)) {
+    return 'error';
+  }
+  if (['PENDING', 'REQUESTED', 'PENDING_CONFIRMATION', 'INASUBIRI', 'INAPIKWA', 'DELAYED', 'IMECHELEWA'].includes(key)) {
+    return 'warning';
+  }
+  if (['ACCEPTED', 'PREPARING', 'READY', 'ASSIGNED', 'PICKED_UP', 'OUT_FOR_DELIVERY', 'KWENYE SAFARI'].includes(key)) {
+    return 'info';
+  }
+  return 'neutral';
+}
+
+const statusToneStyles: Record<StatusTone, string> = {
+  success: 'border-success/30 bg-success/10 text-brand-green',
+  warning: 'border-warning/60 bg-warning/15 text-text',
+  info: 'border-brand-primary/25 bg-tint text-brand-primary',
+  error: 'border-error/30 bg-error/5 text-error',
+  neutral: 'border-border bg-app-bg text-text-secondary',
+};
+
+export function StatusPill({ status, tone }: { status: string; tone?: StatusTone }) {
+  const resolved = tone ?? statusToneOf(status);
   return (
-    <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold tracking-wide ${cls}`}>
+    <span className={`inline-flex items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-bold tracking-wide ${statusToneStyles[resolved]}`}>
       {status}
     </span>
   );
 }
+
+export const StatusBadge = StatusPill;
 
 export function KpiCard({
   label,

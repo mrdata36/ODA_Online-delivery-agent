@@ -7,7 +7,7 @@ import { RouteMini } from './map';
 import { QrMatrix } from './qr';
 import { useCatalog } from './catalog';
 import { isOrderActive, orderStatusLabel, tzs, useCustomer } from './state';
-import { Back, Empty, ErrorMessage, field, FoodPhoto, panel, primary, RatingValue, secondary, Skeleton, StarRating, StatusPill, Title } from './ui';
+import { Back, Empty, ErrorMessage, field, FoodPhoto, panel, primary, RatingValue, secondary, Skeleton, StarRating, StatusPill, statusToneOf, Title, type StatusTone } from './ui';
 
 function Totals({ subtotal, fee }: { subtotal: number; fee: number }) {
   return <dl className="space-y-2 text-sm">
@@ -280,10 +280,10 @@ function stageIndexOf(status: OrderStatus): number {
 }
 const progressOf = (stage: number) => stage <= 1 ? 0 : stage <= 3 ? 1 : stage <= 5 ? 2 : 3;
 
-function paymentLabel(status: PaymentStatus): { text: string; tone: 'success' | 'error' | 'neutral' } {
+function paymentLabel(status: PaymentStatus): { text: string; tone: StatusTone } {
   switch (status) {
     case 'PAID': return { text: 'Imelipwa', tone: 'success' };
-    case 'PENDING_CONFIRMATION': return { text: 'Inasubiri uthibitisho', tone: 'neutral' };
+    case 'PENDING_CONFIRMATION': return { text: 'Inasubiri uthibitisho', tone: 'warning' };
     case 'REFUNDED': return { text: 'Imerudishwa', tone: 'error' };
     default: return { text: 'Haijalipwa', tone: 'neutral' };
   }
@@ -306,9 +306,7 @@ function ActiveCard({ order }: { order: CustomerOrder }) {
         <h2 className="break-words text-lg font-extrabold leading-tight">{order.vendor.name}</h2>
         {localVendor && <RatingValue value={localVendor.rating} count={localVendor.ratings} />}
       </div>
-      {cancelled ? <StatusPill tone="error">{orderStatusLabel(order.status)}</StatusPill>
-        : order.status === 'PENDING' ? <StatusPill tone="neutral">Inasubiri</StatusPill>
-        : <StatusPill>{orderStatusLabel(order.status)}</StatusPill>}
+      <StatusPill tone={statusToneOf(order.status)}>{orderStatusLabel(order.status)}</StatusPill>
     </div>
     <p className="inline-flex rounded-full bg-background px-3 py-1 text-sm font-bold">{order.orderRef}</p>
 
@@ -401,7 +399,6 @@ export function Orders() {
             className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-bold ${filter === value ? 'bg-brand-secondary text-surface' : 'border border-border bg-surface'}`} onClick={() => setFilter(value)} aria-pressed={filter === value}>{label}</button>)}
         </div>
         {visible.length ? visible.map(order => {
-          const cancelled = order.status === 'CANCELLED' || order.status === 'REJECTED';
           const canReorder = catalogStatus === 'ready' && order.items.length > 0;
           return <article key={order.id} className={`${panel} space-y-3`}>
             <Link to={`/oda/${order.orderRef}`} className="flex items-center justify-between gap-3">
@@ -412,7 +409,7 @@ export function Orders() {
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <div className="space-y-1.5 text-right">
-                  <StatusPill tone={cancelled ? 'error' : 'success'}>{orderStatusLabel(order.status)}</StatusPill>
+                  <StatusPill tone={statusToneOf(order.status)}>{orderStatusLabel(order.status)}</StatusPill>
                   <p className="whitespace-nowrap text-sm font-bold tabular-nums">{tzs(order.totalTzs)}</p>
                 </div>
                 <ChevronRight size={18} aria-hidden="true" />

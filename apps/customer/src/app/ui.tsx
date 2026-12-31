@@ -14,10 +14,43 @@ export function Logo({ className = 'size-10' }: { className?: string }) {
   return <img src="/logo.png" alt="ODA" decoding="async" className={`${className} aspect-square shrink-0 rounded-xl object-contain`} />;
 }
 
-export function StatusPill({ children, tone = 'success' }: { children: ReactNode; tone?: 'success' | 'neutral' | 'error' }) {
-  const style = tone === 'success' ? 'bg-success/10 text-brand-leaf' : tone === 'error' ? 'bg-error/10 text-error' : 'border border-border bg-background text-text';
-  return <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${style}`}>{tone === 'success' && <BadgeCheck size={14} aria-hidden="true" />}{children}</span>;
+export type StatusTone = 'success' | 'warning' | 'info' | 'error' | 'neutral';
+
+export function statusToneOf(status: string): StatusTone {
+  const key = status.trim().toUpperCase();
+  if (['DELIVERED', 'PAID', 'APPROVED', 'AVAILABLE', 'CONVERTED', 'RESOLVED', 'WAZI', 'ONLINE', 'ACTIVE', 'IMEKAMILIKA'].includes(key)) {
+    return 'success';
+  }
+  if (['CANCELLED', 'REJECTED', 'VOIDED', 'SUSPENDED', 'IMEISHA', 'IMEFUNGWA', 'IMEGHAIRIWA', 'REFUNDED'].includes(key)) {
+    return 'error';
+  }
+  if (['PENDING', 'REQUESTED', 'PENDING_CONFIRMATION', 'INASUBIRI', 'INAPIKWA', 'DELAYED', 'IMECHELEWA'].includes(key)) {
+    return 'warning';
+  }
+  if (['ACCEPTED', 'PREPARING', 'READY', 'ASSIGNED', 'PICKED_UP', 'OUT_FOR_DELIVERY', 'KWENYE SAFARI'].includes(key)) {
+    return 'info';
+  }
+  return 'neutral';
 }
+
+const statusToneStyles: Record<StatusTone, string> = {
+  success: 'border-success/30 bg-success/10 text-brand-leaf',
+  warning: 'border-warning/60 bg-warning/15 text-text',
+  info: 'border-brand-secondary/25 bg-brand-secondary/10 text-brand-secondary',
+  error: 'border-error/30 bg-error/5 text-error',
+  neutral: 'border-border bg-background text-text',
+};
+
+export function StatusPill({ children, tone = 'success' }: { children: ReactNode; tone?: StatusTone }) {
+  return (
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-bold tracking-wide ${statusToneStyles[tone]}`}>
+      {tone === 'success' && <BadgeCheck size={14} aria-hidden="true" />}
+      {children}
+    </span>
+  );
+}
+
+export const StatusBadge = StatusPill;
 
 export function RatingValue({ value, count }: { value: string; count?: number }) {
   return <span className="inline-flex items-center gap-1 text-sm font-bold"><Star size={15} className="fill-warning text-warning" aria-hidden="true" />{value}{count ? <span className="font-normal text-muted">({count})</span> : null}</span>;
