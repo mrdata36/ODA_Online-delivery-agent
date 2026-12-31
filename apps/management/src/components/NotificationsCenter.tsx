@@ -1,5 +1,6 @@
 import { AlertTriangle, Bell, CheckCheck, ClipboardList, Megaphone, Volume2, VolumeX, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap';
 import { api, getToken, type User } from '../lib/api';
 import { playNotificationChime, useSoundAlert } from '../lib/sound';
 
@@ -323,20 +324,14 @@ export function NotificationsDrawer({
   onSelectTab: (tab: string) => void;
 }) {
   const sound = useSoundAlert();
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  const drawerRef = useDialogFocusTrap<HTMLElement>(open, onClose);
 
   if (!open) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-end bg-text/45 md:items-stretch" onClick={onClose}>
       <aside
+        ref={drawerRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="notifs-heading"

@@ -1,0 +1,296 @@
+import { Camera, KeyRound, Lock, MessageSquarePlus, Save, UserCircle } from 'lucide-react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { api, type User } from '../lib/api';
+import { resizeAvatarToBlob, resolveMediaUrl } from '../lib/image';
+
+export function AccountView({
+  user,
+  onUserUpdated,
+  notify,
+}: {
+  user: User;
+  onUserUpdated: (next: User) => void;
+  notify: (msg: string) => void;
+}) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [fullName, setFullName] = useState(user.fullName);
+  const [email, setEmail] = useState(user.email ?? '');
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(user.avatarUrl ?? null);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [error, setError] = useState('');
+
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [savingPwd, setSavingPwd] = useState(false);
+
+  const [hasPin, setHasPin] = useState(Boolean(user.hasPin ?? user.hasPayoutPin));
+  const [currentPin, setCurrentPin] = useState('');
+  const [newPin, setNewPin] = useState('');
+  const [confirmPin, setConfirmPin] = useState('');
+  const [savingPin, setSavingPin] = useState(false);
+
+  // Hydrate avatarUrl, fullName, email, and hasPin whenever refreshed from /api/auth/me.
+  useEffect(() => {
+    setFullName(user.fullName);
+    setEmail(user.email ?? '');
+    setAvatarUrl(user.avatarUrl ?? null);
+    setHasPin(Boolean(user.hasPin ?? user.hasPayoutPin));
+  }, [user.fullName, user.email, user.avatarUrl, user.hasPin, user.hasPayoutPin]);
+
+  const [fbCategory, setFbCategory] = useState('Pendekezo la Maboresho');
+  const [fbMessage, setFbMessage] = useState('');
+  const [sendingFb, setSendingFb] = useState(false);
+
+  const initials = user.fullName.split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]?.toUpperCase() ?? '').join('') || 'O';
+
+  async function onPickAvatar(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2.5 * 1024 * 1024) {
+      setError('Ukubwa wa picha usizidi 2.5 MB.');
+      return;
+    }
+    setError('');
+    setSavingProfile(true);
+    try {
+      const resized = await resizeAvatarToBlob(file, 256);
+      const { avatarUrl: uploadedUrl } = await api.uploadAvatar(resized);
+      setAvatarUrl(uploadedUrl);
+      onUserUpdated({ ...user, avatarUrl: uploadedUrl });
+      notify('Picha ya wasifu imepakiwa (256px)!');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Imeshindikana kupakia picha.');
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
+  async function saveProfile(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setSavingProfile(true);
+    setError('');
+    try {
+      const updated = await api.updateProfile({
+        fullName: fullName.trim(),
+        email: email.trim() || null,
+      });
+      onUserUpdated(updated);
+      notify('Wasifu umehifadhiwa!');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Imeshindikana kuhifadhi wasifu.');
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
+  async function savePassword(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setSavingPwd(true);
+    setError('');
+    try {
+      await api.changePassword({ currentPassword, newPassword });
+      setCurrentPassword('');
+      setNewPassword('');
+      notify('Nenosiri limebadilishwa!');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Imeshindikana kubadilisha nenosiri.');
+    } finally {
+      setSavingPwd(false);
+    }
+  }
+
+  async function savePayoutPin(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!/^\d{4}$/.test(newPin)) {
+      setError('PIN ya malipo lazima iwe na tarakimu 4.');
+      return;
+    }
+    if (newPin !== confirmPin) {
+      setError('PIN hazifanani. Hakikisha umezirudia kwa usahihi.');
+      return;
+    }
+    setSavingPin(true);
+    setError('');
+    try {
+      await api.setPayoutPin({
+        pin: newPin,
+        ...(hasPin && currentPin ? { currentPin } : {}),
+      });
+      setHasPin(true);
+      onUserUpdated({ ...user, hasPin: true, hasPayoutPin: true });
+      setCurrentPin('');
+      setNewPin('');
+      setConfirmPin('');
+      notify('PIN ya Usalama (Omba Malipo) imehifadhiwa!');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Imeshindikana kuhifadhi PIN.');
+    } finally {
+      setSavingPin(false);
+    }
+  }
+
+  async function sendFeedback(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!fbMessage.trim()) return;
+    setSendingFb(true);
+    setError('');
+    try {
+      await api.submitFeedback({ category: fbCategory, message: fbMessage.trim() });
+      setFbMessage('');
+      notify('Asante! Taarifa yako imetumwa kwa Admin.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Imeshindikana kutuma taarifa.');
+    } finally {
+      setSendingFb(false);
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-5">
+      {error && <div role="alert" aria-live="assertive" className="rounded-xl border border-error/40 bg-error/10 px-4 py-2.5 text-sm font-semibold text-error">{error}</div>}
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        {/* Wasifu & Mipangilio */}
+        <form onSubmit={saveProfile} className="space-y-4 rounded-2xl border border-border bg-surface p-5 shadow-card">
+          <div className="flex items-center gap-2">
+            <UserCircle size={20} className="text-brand-primary" aria-hidden="true" />
+            <h2 className="font-display text-base font-extrabold text-text">Wasifu &amp; Mipangilio</h2>
+          </div>
+
+          <div className="flex items-center gap-4">
+            <div className="relative">
+              {avatarUrl ? (
+                <img src={resolveMediaUrl(avatarUrl, api.apiUrl) ?? ''} alt={user.fullName} className="size-20 rounded-full border-2 border-brand-gold object-cover" />
+              ) : (
+                <span className="grid size-20 place-items-center rounded-full border-2 border-brand-gold bg-brand-primary font-display text-2xl font-extrabold text-surface">
+                  {initials}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                aria-label="Badili picha ya wasifu"
+                className="absolute -bottom-1 -right-1 grid size-8 place-items-center rounded-full border border-border bg-surface text-brand-primary shadow-card hover:bg-tint"
+              >
+                <Camera size={14} aria-hidden="true" />
+              </button>
+              <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={onPickAvatar} className="sr-only" />
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-extrabold text-text">{user.fullName}</p>
+              <p className="text-xs text-text-muted">{user.phone}</p>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                <span className="inline-block rounded-full bg-tint px-2.5 py-0.5 text-[10px] font-bold uppercase text-brand-primary">
+                  {user.role.replace(/_/g, ' ')}
+                </span>
+                {savingProfile && (
+                  <span role="status" aria-live="polite" className="text-[11px] font-semibold text-brand-primary">
+                    Inapakia…
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <label className="block space-y-1 text-xs font-semibold text-text-secondary">
+            <span>Jina kamili</span>
+            <input required value={fullName} onChange={e => setFullName(e.target.value)} className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+          </label>
+
+          <label className="block space-y-1 text-xs font-semibold text-text-secondary">
+            <span>Barua pepe</span>
+            <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="jina@oda.app" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+          </label>
+
+          <button type="submit" disabled={savingProfile} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-brand-primary text-sm font-bold text-surface hover:bg-brand-green disabled:opacity-50">
+            <Save size={16} aria-hidden="true" /> {savingProfile ? 'Inahifadhi…' : 'Hifadhi Wasifu'}
+          </button>
+        </form>
+
+        <div className="space-y-5">
+          {/* Badili Nenosiri */}
+          <form onSubmit={savePassword} className="space-y-3 rounded-2xl border border-border bg-surface p-5 shadow-card">
+            <div className="flex items-center gap-2">
+              <KeyRound size={18} className="text-brand-primary" aria-hidden="true" />
+              <h2 className="font-display text-base font-extrabold text-text">Badili Nenosiri</h2>
+            </div>
+            <input required type="password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} placeholder="Nenosiri la sasa" className="min-h-10 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+            <input required type="password" minLength={8} value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="Nenosiri jipya (angalau herufi 8)" className="min-h-10 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+            <button type="submit" disabled={savingPwd} className="min-h-10 w-full rounded-full border border-brand-primary bg-surface text-xs font-bold text-brand-primary hover:bg-tint disabled:opacity-50">
+              {savingPwd ? 'Inabadilisha…' : 'Sasisha Nenosiri'}
+            </button>
+          </form>
+
+          {/* PIN ya Usalama (Omba Malipo) */}
+          <form onSubmit={savePayoutPin} className="space-y-3 rounded-2xl border border-border bg-surface p-5 shadow-card">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Lock size={18} className="text-brand-primary" aria-hidden="true" />
+                <h2 className="font-display text-base font-extrabold text-text">PIN ya Usalama (Omba Malipo)</h2>
+              </div>
+              <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${hasPin ? 'bg-success/15 text-brand-green' : 'bg-brand-gold/25 text-text'}`}>
+                {hasPin ? 'Imewekwa' : 'Haijawekwa'}
+              </span>
+            </div>
+            <p className="text-xs text-text-muted">Inahitajika kila unapoomba malipo (withdrawal) kwa usalama wa salio lako.</p>
+            {hasPin && (
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                required
+                value={currentPin}
+                onChange={e => setCurrentPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                placeholder="PIN ya sasa (••••)"
+                className="min-h-10 w-full rounded-xl border border-border bg-app-bg px-3 text-center font-mono text-base font-bold tracking-[0.4em] text-text"
+              />
+            )}
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                required
+                value={newPin}
+                onChange={e => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                placeholder="PIN mpya"
+                className="min-h-10 w-full rounded-xl border border-border bg-app-bg px-3 text-center font-mono text-base font-bold tracking-[0.4em] text-text"
+              />
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                required
+                value={confirmPin}
+                onChange={e => setConfirmPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                placeholder="Rudia PIN"
+                className="min-h-10 w-full rounded-xl border border-border bg-app-bg px-3 text-center font-mono text-base font-bold tracking-[0.4em] text-text"
+              />
+            </div>
+            <button type="submit" disabled={savingPin} className="min-h-10 w-full rounded-full bg-brand-primary text-xs font-bold text-surface hover:bg-brand-green disabled:opacity-50">
+              {savingPin ? 'Inahifadhi…' : hasPin ? 'Badili PIN ya Malipo' : 'Weka PIN ya Malipo'}
+            </button>
+          </form>
+
+          {/* Tuma Changamoto / Maboresho */}
+          <form onSubmit={sendFeedback} className="space-y-3 rounded-2xl border border-border bg-surface p-5 shadow-card">
+            <div className="flex items-center gap-2">
+              <MessageSquarePlus size={18} className="text-brand-accent" aria-hidden="true" />
+              <h2 className="font-display text-base font-extrabold text-text">Tuma Changamoto / Maboresho</h2>
+            </div>
+            <select value={fbCategory} onChange={e => setFbCategory(e.target.value)} className="min-h-10 w-full rounded-xl border border-border bg-app-bg px-3 text-xs font-semibold text-text">
+              <option value="Pendekezo la Maboresho">Pendekezo la Maboresho</option>
+              <option value="Hitilafu ya Mfumo">Hitilafu ya Mfumo</option>
+              <option value="Tatizo la Oda">Tatizo la Oda</option>
+              <option value="Mengineyo">Mengineyo</option>
+            </select>
+            <textarea required rows={3} maxLength={800} value={fbMessage} onChange={e => setFbMessage(e.target.value)} placeholder="Eleza changamoto au pendekezo lako kwa timu ya ODA…" className="w-full rounded-xl border border-border bg-app-bg p-3 text-sm text-text" />
+            <button type="submit" disabled={sendingFb} className="min-h-10 w-full rounded-full bg-brand-accent text-xs font-bold text-surface hover:bg-brand-orange-dark disabled:opacity-50">
+              {sendingFb ? 'Inatuma…' : 'Tuma kwa Admin'}
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,5 +1,6 @@
 import { AlertTriangle, X } from 'lucide-react';
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
+import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap';
 
 export function ConfirmReasonDialog({
   title,
@@ -24,16 +25,9 @@ export function ConfirmReasonDialog({
 }) {
   const titleId = useId();
   const descId = useId();
+  const dialogRef = useDialogFocusTrap<HTMLDivElement>(true, onClose, !busy);
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !busy) onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [busy, onClose]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -52,6 +46,7 @@ export function ConfirmReasonDialog({
       onClick={() => { if (!busy) onClose(); }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
