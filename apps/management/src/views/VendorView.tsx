@@ -1,16 +1,17 @@
 import {
   AlertTriangle, ArrowUpRight, BarChart3, BellRing, Check, ChefHat, Clock3, Download, ImagePlus, KeyRound,
-  Loader2, Plus, Power, QrCode, Star, StickyNote, Trash2, Utensils, Wallet, X,
+  Loader2, Plus, Power, QrCode, Star, StickyNote, Trash2, Utensils, Volume2, VolumeX, Wallet, X,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { AgentWalletHeader } from '../components/AgentWalletHeader';
 import { EarningsDashboard } from '../components/EarningsDashboard';
+import { OrderAgeBadge } from '../components/OrderAgeBadge';
 import { PayoutPinModal } from '../components/PayoutPinModal';
 import { QrScannerModal } from '../components/QrHandoff';
 import { AreaChartCard, exportCsv, fmtDate, KpiCard, StatusPill, tzs } from '../components/Widgets';
 import { api, type User, type VendorMenuItem, type VendorOrder, type VendorSummary } from '../lib/api';
 import { resolveMediaUrl } from '../lib/image';
-import { playNotificationChime } from '../lib/sound';
+import { playNotificationChime, useSoundAlert } from '../lib/sound';
 
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_IMAGE_BYTES = Math.round(2.5 * 1024 * 1024);
@@ -28,15 +29,6 @@ function validateMenuImage(file: File): string | null {
 function discountedPrice(price: number, discountPercent: number): number {
   if (!discountPercent || discountPercent <= 0) return price;
   return Math.round((price * (100 - discountPercent)) / 100);
-}
-
-function CountdownBadge({ createdAt, limitSec = 180 }: { createdAt: string; limitSec?: number }) {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(t); }, []);
-  const left = Math.max(0, limitSec - Math.floor((now - new Date(createdAt).getTime()) / 1000));
-  const mm = String(Math.floor(left / 60)).padStart(2, '0');
-  const ss = String(left % 60).padStart(2, '0');
-  return <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${left < 30 ? 'bg-error/20 text-error' : 'bg-brand-gold/25 text-text'}`}>{mm}:{ss}</span>;
 }
 
 export function VendorView({
@@ -84,6 +76,8 @@ export function VendorView({
 
   const [newAlert, setNewAlert] = useState(false);
   const seenPending = useRef<Set<string>>(new Set());
+  const sound = useSoundAlert();
+  const pendingCount = orders.filter(x => x.status === 'PENDING').length;
 
   const loadAll = useCallback(async () => {
     try {
@@ -258,9 +252,28 @@ export function VendorView({
         </div>
       )}
 
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <button
+          type="button"
+          onClick={sound.active ? sound.toggleSound : sound.enableSound}
+          className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-bold ${
+            sound.active
+              ? 'border-border bg-surface text-brand-primary hover:bg-tint'
+              : 'border-brand-primary/30 bg-tint text-brand-primary hover:bg-brand-primary hover:text-surface'
+          }`}
+        >
+          {sound.active ? <><Volume2 size={14} aria-hidden="true" /> Zima sauti</> : <><VolumeX size={14} aria-hidden="true" /> Washa sauti</>}
+        </button>
+        {pendingCount > 0 && (
+          <span role="status" className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-brand-accent/10 px-3 text-xs font-bold text-brand-accent">
+            <BellRing size={14} aria-hidden="true" /> Oda {pendingCount} zinasubiri
+          </span>
+        )}
+      </div>
+
       {isOverview && newAlert && (
         <div className="flex justify-end">
-          <button type="button" onClick={() => setNewAlert(false)} className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-brand-gold px-3 text-xs font-black text-text">
+          <button type="button" onClick={() => setNewAlert(false)} className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-brand-accent px-3 text-xs font-black text-surface">
             <BellRing size={15} /> Oda mpya!
           </button>
         </div>
@@ -307,12 +320,12 @@ export function VendorView({
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
             {orders.map(order => (
-              <article key={order.id} className={`space-y-3 rounded-2xl border bg-surface p-4 shadow-card ${order.status === 'PENDING' ? 'border-brand-gold ring-1 ring-brand-gold/40' : 'border-border'}`}>
+              <article key={order.id} className={`space-y-3 rounded-2xl border bg-surface p-4 shadow-card ${order.status === 'PENDING' ? 'border-brand-accent/50 ring-1 ring-brand-accent/20' : 'border-border'}`}>
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="font-display text-lg font-bold text-brand-primary">{order.orderRef}</span>
-                      {order.status === 'PENDING' && <CountdownBadge createdAt={order.createdAt} />}
+                      {order.status === 'PENDING' && <OrderAgeBadge createdAt={order.createdAt} />}
                     </div>
                     <p className="text-sm font-semibold text-ink">{order.customerFirstName} · {order.zoneName}</p>
                     <p className="text-xs text-muted">{order.deliveryLandmark}</p>

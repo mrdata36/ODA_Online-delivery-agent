@@ -3,6 +3,7 @@ import {
   Download, MapPin, ShieldAlert, Trash2, TrendingUp, UserPlus, Users, Wallet, XCircle,
 } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { OrderAgeBadge } from '../components/OrderAgeBadge';
 import { AreaChartCard, EmptyStatePanel, exportCsv, fmtDate, KpiCard, StatusPill, tzs } from '../components/Widgets';
 import {
   api, type AdminAgentsResponse, type AdminAlerts, type AdminCommissionRow,
@@ -323,7 +324,8 @@ export function AdminView({
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-display font-bold text-brand-primary">{order.orderRef}</span>
                       <StatusPill status={order.status} />
-                      {delayedIds.has(order.id) && <span className="rounded-full bg-brand-gold px-2.5 py-0.5 text-[11px] font-bold text-text">Imechelewa</span>}
+                      {order.status === 'PENDING' && <OrderAgeBadge createdAt={order.createdAt} />}
+                      {delayedIds.has(order.id) && <span className="rounded-full border border-warning/50 bg-warning/15 px-2.5 py-0.5 text-[11px] font-bold text-text">Imechelewa</span>}
                       {order.commission && <StatusPill status={`+${tzs(order.commission.amountTzs)}`} />}
                     </div>
                     <p className="text-sm font-bold text-text">{order.customer.fullName} ({order.customer.phone}) → {order.vendor.name}</p>

@@ -1,7 +1,7 @@
-import { AlertTriangle, Bell, CheckCheck, ClipboardList, Megaphone, X } from 'lucide-react';
+import { AlertTriangle, Bell, CheckCheck, ClipboardList, Megaphone, Volume2, VolumeX, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, getToken, type User } from '../lib/api';
-import { playNotificationChime } from '../lib/sound';
+import { playNotificationChime, useSoundAlert } from '../lib/sound';
 
 export type NotificationCategory = 'order' | 'alert' | 'announcement';
 
@@ -198,6 +198,17 @@ export function useNotifications(user: User) {
     () => items.filter(item => !readSet.has(item.id)).length,
     [items, readSet],
   );
+  const unreadOrdersCount = useMemo(
+    () => items.filter(item => !readSet.has(item.id) && (item.category === 'order' || item.category === 'alert')).length,
+    [items, readSet],
+  );
+
+  // Unified document.title indicator (works even when audio is blocked).
+  useEffect(() => {
+    const baseTitle = 'ODA Management';
+    document.title = unreadOrdersCount > 0 ? `(${unreadOrdersCount}) Oda/Tahadhari — ${baseTitle}` : baseTitle;
+    return () => { document.title = baseTitle; };
+  }, [unreadOrdersCount]);
 
   const markRead = useCallback((id: string) => {
     setReadIds(prev => {
@@ -311,6 +322,7 @@ export function NotificationsDrawer({
   onMarkAllRead: () => void;
   onSelectTab: (tab: string) => void;
 }) {
+  const sound = useSoundAlert();
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -355,8 +367,17 @@ export function NotificationsDrawer({
           </button>
         </div>
 
-        <div className="flex items-center justify-between border-b border-border bg-app-bg px-5 py-2.5">
-          <span className="text-xs font-semibold text-text-muted">{items.length} taarifa</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-app-bg px-5 py-2.5">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-text-muted">{items.length} taarifa</span>
+            <button
+              type="button"
+              onClick={sound.active ? sound.toggleSound : sound.enableSound}
+              className="inline-flex min-h-8 items-center gap-1 rounded-full bg-surface px-2.5 text-[11px] font-bold text-brand-primary ring-1 ring-inset ring-border hover:bg-tint"
+            >
+              {sound.active ? <><Volume2 size={13} aria-hidden="true" /> Zima sauti</> : <><VolumeX size={13} aria-hidden="true" /> Washa sauti</>}
+            </button>
+          </div>
           <button
             type="button"
             disabled={unreadCount === 0}
