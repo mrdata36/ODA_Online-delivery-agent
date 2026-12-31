@@ -47,33 +47,22 @@ export function ReferralCapture() {
   return <Navigate to={clean ? `/ingia?r=${encodeURIComponent(clean)}` : '/ingia'} replace />;
 }
 
-export function PhoneStep() {
+function SocialAuthSection({
+  referralCode,
+  next,
+  onError,
+}: {
+  referralCode?: string;
+  next?: string | null;
+  onError: (msg: string) => void;
+}) {
   const { t } = useI18n();
-  const { pendingRef, setPendingRef, acceptUser } = useCustomer();
-  const [search] = useSearchParams();
+  const { acceptUser, setPendingRef } = useCustomer();
   const navigate = useNavigate();
-  const queryRef = (search.get('r') ?? '').trim().toUpperCase();
-  const initialRef = queryRef || pendingRef;
-  const next = search.get('next') ?? undefined;
-  const [phoneInput, setPhoneInput] = useState('');
-  const [showRef, setShowRef] = useState(Boolean(initialRef));
-  const [refCode, setRefCode] = useState(initialRef);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const googleBtnRef = useRef<HTMLDivElement>(null);
-  const refCodeLatest = useRef(refCode);
-  const showRefLatest = useRef(showRef);
-  refCodeLatest.current = refCode;
-  showRefLatest.current = showRef;
-
-  useEffect(() => {
-    if (queryRef) {
-      setPendingRef(queryRef);
-      setRefCode(queryRef);
-      setShowRef(true);
-    }
-  }, [queryRef, setPendingRef]);
+  const refCodeLatest = useRef(referralCode ?? '');
+  refCodeLatest.current = referralCode ?? '';
 
   useEffect(() => {
     if (!googleClientId || !googleBtnRef.current) return;
@@ -84,13 +73,13 @@ export function PhoneStep() {
         client_id: googleClientId,
         callback: async response => {
           if (!response.credential) {
-            setError(t('auth.googleError'));
+            onError(t('auth.googleError'));
             return;
           }
-          setError('');
+          onError('');
           setGoogleLoading(true);
           try {
-            const cleanRef = showRefLatest.current ? refCodeLatest.current.trim().toUpperCase() : '';
+            const cleanRef = refCodeLatest.current.trim().toUpperCase();
             const result = await api.googleAuth({
               idToken: response.credential,
               referralCode: cleanRef || undefined,
@@ -98,12 +87,12 @@ export function PhoneStep() {
             acceptUser(result.user);
             setPendingRef('');
             if (result.isNewUser) {
-              navigate('/malipo-kwanza', { replace: true, state: { onboarding: true, next } });
+              navigate('/malipo-kwanza', { replace: true, state: { onboarding: true, next: next ?? undefined } });
             } else {
               navigate(next === 'checkout' ? '/kikapu/malipo' : '/wasifu', { replace: true });
             }
           } catch (cause) {
-            setError(cause instanceof Error ? cause.message : t('auth.googleFailed'));
+            onError(cause instanceof Error ? cause.message : t('auth.googleFailed'));
           } finally {
             setGoogleLoading(false);
           }
@@ -116,21 +105,90 @@ export function PhoneStep() {
       /* Fallback click handler handles offline / blocked GSI cleanly */
     });
     return () => { active = false; };
-  }, [acceptUser, navigate, next, setPendingRef, t]);
+  }, [acceptUser, navigate, next, onError, setPendingRef, t]);
 
   async function handleGoogleFallback() {
-    setError('');
+    onError('');
     if (!googleClientId) {
-      setError(t('auth.googleNotConfigured'));
+      onError(t('auth.googleNotConfigured'));
       return;
     }
     try {
       const gsi = await loadGoogleGsi();
       gsi.prompt();
     } catch {
-      setError(t('auth.googleLoadError'));
+      onError(t('auth.googleLoadError'));
     }
   }
+
+  return <>
+    <div className="flex items-center gap-3 py-1 text-xs font-semibold text-muted" role="separator">
+      <span className="h-px flex-1 bg-border" />
+      <span>{t('shell.or')}</span>
+      <span className="h-px flex-1 bg-border" />
+    </div>
+    <div className="flex items-center justify-center gap-4">
+      <div className="relative size-14 shrink-0">
+        <button
+          type="button"
+          disabled={googleLoading}
+          onClick={() => void handleGoogleFallback()}
+          aria-label={t('auth.googleSignIn')}
+          title={t('auth.googleSignIn')}
+          className="grid size-14 place-items-center rounded-full border border-border bg-surface shadow-sm transition-colors hover:bg-background disabled:cursor-wait disabled:opacity-60"
+        >
+          <svg viewBox="0 0 24 24" className="size-6" aria-hidden="true">
+            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z" />
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z" />
+            <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z" />
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z" />
+          </svg>
+        </button>
+        {googleClientId && (
+          <div
+            ref={googleBtnRef}
+            aria-hidden="true"
+            className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-full opacity-[0.01]"
+          />
+        )}
+      </div>
+      <button
+        type="button"
+        disabled
+        aria-disabled="true"
+        aria-label={t('auth.fbComingSoon')}
+        title={t('auth.comingSoon')}
+        className="grid size-14 shrink-0 cursor-not-allowed place-items-center rounded-full border border-border bg-surface shadow-sm opacity-85"
+      >
+        <svg viewBox="0 0 24 24" className="size-6" aria-hidden="true">
+          <path fill="#1877F2" d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+        </svg>
+      </button>
+    </div>
+  </>;
+}
+
+export function PhoneStep() {
+  const { t } = useI18n();
+  const { pendingRef, setPendingRef } = useCustomer();
+  const [search] = useSearchParams();
+  const navigate = useNavigate();
+  const queryRef = (search.get('r') ?? '').trim().toUpperCase();
+  const initialRef = queryRef || pendingRef;
+  const next = search.get('next') ?? undefined;
+  const [phoneInput, setPhoneInput] = useState('');
+  const [showRef, setShowRef] = useState(Boolean(initialRef));
+  const [refCode, setRefCode] = useState(initialRef);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (queryRef) {
+      setPendingRef(queryRef);
+      setRefCode(queryRef);
+      setShowRef(true);
+    }
+  }, [queryRef, setPendingRef]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -250,49 +308,7 @@ export function PhoneStep() {
       >
         {t(loading ? 'auth.sendingCode' : 'auth.continue')}
       </button>
-      <div className="flex items-center gap-3 py-1 text-xs font-semibold text-muted" role="separator">
-        <span className="h-px flex-1 bg-border" />
-        <span>{t('shell.or')}</span>
-        <span className="h-px flex-1 bg-border" />
-      </div>
-      <div className="flex items-center justify-center gap-4">
-        <div className="relative size-14 shrink-0">
-          <button
-            type="button"
-            disabled={googleLoading}
-            onClick={() => void handleGoogleFallback()}
-            aria-label={t('auth.googleSignIn')}
-            title={t('auth.googleSignIn')}
-            className="grid size-14 place-items-center rounded-full border border-border bg-surface shadow-sm transition-colors hover:bg-background disabled:cursor-wait disabled:opacity-60"
-          >
-            <svg viewBox="0 0 24 24" className="size-6" aria-hidden="true">
-              <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z" />
-              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z" />
-              <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z" />
-              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z" />
-            </svg>
-          </button>
-          {googleClientId && (
-            <div
-              ref={googleBtnRef}
-              aria-hidden="true"
-              className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-full opacity-[0.01]"
-            />
-          )}
-        </div>
-        <button
-          type="button"
-          disabled
-          aria-disabled="true"
-          aria-label={t('auth.fbComingSoon')}
-          title={t('auth.comingSoon')}
-          className="grid size-14 shrink-0 cursor-not-allowed place-items-center rounded-full border border-border bg-surface shadow-sm opacity-85"
-        >
-          <svg viewBox="0 0 24 24" className="size-6" aria-hidden="true">
-            <path fill="#1877F2" d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
-          </svg>
-        </button>
-      </div>
+      <SocialAuthSection referralCode={showRef ? refCode : undefined} next={next} onError={setError} />
       <p className="text-center text-xs text-muted">
         {t('auth.terms')}
       </p>
@@ -837,7 +853,7 @@ export function PasswordAuth() {
             <p className="text-xs text-muted">{t('auth.passwordHint')}</p>
             <label className="block space-y-1.5 text-sm font-bold">
               <span>{t('auth.refOptionalLabel')}</span>
-              <input name="referralCode" value={refCode} onChange={event => setRefCode(event.target.value.toUpperCase())} placeholder={t('auth.refCodeLabel')} maxLength={40} className={`${field} min-h-14 rounded-2xl bg-background uppercase`} />
+              <input name="referralCode" value={refCode} onChange={event => setRefCode(event.target.value.toUpperCase())} placeholder={t('auth.refCodePlaceholder')} maxLength={40} className={`${field} min-h-14 rounded-2xl bg-background uppercase`} />
             </label>
           </>
         )}
@@ -849,7 +865,11 @@ export function PasswordAuth() {
         </button>
       </form>
 
-      <div className="mt-5 flex flex-wrap items-center justify-center gap-x-2 text-sm text-muted">
+      <div className="mt-4 space-y-3">
+        <SocialAuthSection referralCode={!isLogin ? refCode : undefined} next={next} onError={setError} />
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-x-2 text-sm text-muted">
         <span>{t(isLogin ? 'auth.noAccount' : 'auth.haveAccount')}</span>
         <Link to={isLogin ? '/jisajili' : '/jisajili?mode=login'} className="inline-flex min-h-11 items-center font-bold text-brand-secondary underline underline-offset-2">
           {t(isLogin ? 'auth.signUp' : 'auth.signIn')}
