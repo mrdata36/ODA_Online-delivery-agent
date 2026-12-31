@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { translate, type Lang } from '../i18n/translations';
 import { api, type SeriesPoint, type UserRole } from './api';
 
 export type Accent = 'teal' | 'green' | 'orange' | 'gold';
@@ -37,11 +38,11 @@ const MONTHS = ['JAN', 'FEB', 'MAC', 'APR', 'MEI', 'JUN', 'JUL', 'AGO', 'SEP', '
 const nf = (n: number) => Math.round(Number.isFinite(n) ? n : 0).toLocaleString('en-TZ');
 const money = (n: number) => `TZS ${nf(n)}`;
 const pct = (n: number, d: number) => (d > 0 ? Math.max(0, Math.min(100, Math.round((n / d) * 100))) : 0);
-const ago = (iso: string) => {
+const ago = (iso: string, lang: Lang) => {
   const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
-  if (m < 60) return `Dk ${m}`;
-  if (m < 1440) return `Saa ${Math.floor(m / 60)}`;
-  return `Siku ${Math.floor(m / 1440)}`;
+  if (m < 60) return lang === 'en' ? `${m}m` : `Dk ${m}`;
+  if (m < 1440) return lang === 'en' ? `${Math.floor(m / 60)}h` : `Saa ${Math.floor(m / 60)}`;
+  return lang === 'en' ? `${Math.floor(m / 1440)}d` : `Siku ${Math.floor(m / 1440)}`;
 };
 const dayMonthPartsFmt = new Intl.DateTimeFormat('en-US', { day: '2-digit', month: 'numeric', timeZone: 'Africa/Dar_es_Salaam' });
 const dayMonth = (iso: string) => {
@@ -63,163 +64,167 @@ const kpis = (a: [string, string, string, string], v: [string, string, string, s
 const qa = (items: [string, string][]): OverviewData['quickActions'] =>
   items.map(([label, targetTab], i) => ({ id: `q${i + 1}`, label, targetTab })) as OverviewData['quickActions'];
 
-async function loadAdmin(role: UserRole): Promise<OverviewData> {
+async function loadAdmin(role: UserRole, lang: Lang): Promise<OverviewData> {
+  const t = (k: Parameters<typeof translate>[1], p?: Record<string, string | number>) => translate(lang, k, p);
   const o = await api.overview();
   const k = o.kpis;
   return {
     kpis: kpis(
-      ['Jumla ya Oda', 'Mapato', 'Wateja Hai', 'Mawakala Hai'],
+      [t('ov.admin.kpi1'), t('ov.admin.kpi2'), t('ov.admin.kpi3'), t('ov.admin.kpi4')],
       [nf(k.totalOrders), money(k.revenueTzs), nf(k.activeCustomers), nf(k.activeDeliveryAgents + k.activeReferralAgents)],
-      [`${nf(k.deliveredOrders)} zimefikishwa`, `Kamisheni ${money(k.totalCommissionsTzs)}`, `Vendors hai ${nf(k.activeVendors)}`, `Delivery ${nf(k.activeDeliveryAgents)} • Referral ${nf(k.activeReferralAgents)}`],
+      [t('ov.admin.d1', { n: nf(k.deliveredOrders) }), t('ov.admin.d2', { amount: money(k.totalCommissionsTzs) }), t('ov.admin.d3', { n: nf(k.activeVendors) }), t('ov.admin.d4', { d: nf(k.activeDeliveryAgents), r: nf(k.activeReferralAgents) })],
     ),
-    chartTitle: 'Oda kwa Siku',
-    chartUnit: 'oda',
+    chartTitle: t('ov.admin.chartTitle'),
+    chartUnit: t('ov.admin.chartUnit'),
     chartSeries: toSeries(o.series, 'orders'),
-    activities: o.recentActivities.map(a => ({ id: a.id, text: a.subtitle ? `${a.title} • ${a.subtitle}` : a.title, time: ago(a.createdAt), tone: 'teal' as const })),
-    leaderboardTitle: 'Top Vendors',
-    leaders: o.topVendors.slice(0, 5).map((v, i) => ({ rank: i + 1, name: v.name, metric: `${nf(v.orders)} oda` })),
-    ordersTitle: 'Muhtasari wa Oda',
-    ordersLinkLabel: 'Tazama oda zote →',
+    activities: o.recentActivities.map(a => ({ id: a.id, text: a.subtitle ? `${a.title} • ${a.subtitle}` : a.title, time: ago(a.createdAt, lang), tone: 'teal' as const })),
+    leaderboardTitle: t('ov.admin.leaderboardTitle'),
+    leaders: o.topVendors.slice(0, 5).map((v, i) => ({ rank: i + 1, name: v.name, metric: `${nf(v.orders)} ${t('ov.admin.chartUnit')}` })),
+    ordersTitle: t('ov.admin.ordersTitle'),
+    ordersLinkLabel: t('ov.admin.ordersLink'),
     ordersTargetTab: 'orders',
     orders: [],
-    progressTitle: 'Viashiria vya Ubora',
+    progressTitle: t('ov.admin.progressTitle'),
     progress: [
-      { id: 'p1', label: 'Oda Zilizofikishwa', percent: pct(k.deliveredOrders, k.totalOrders) },
-      { id: 'p2', label: 'Oda Zilizoghairiwa', percent: Math.round(k.cancelRatePct || 0) },
+      { id: 'p1', label: t('ov.admin.p1'), percent: pct(k.deliveredOrders, k.totalOrders) },
+      { id: 'p2', label: t('ov.admin.p2'), percent: Math.round(k.cancelRatePct || 0) },
     ],
-    featuredTitle: role === 'SUPER_ADMIN' ? 'Usimamizi wa Mfumo' : 'Panua Mtandao Leo',
-    featuredBody: role === 'SUPER_ADMIN' ? 'Simamia mipangilio na wasimamizi wa jukwaa.' : 'Simamia watumiaji na vendors wa ODA.',
-    featuredCta: role === 'SUPER_ADMIN' ? 'Fungua Mipangilio' : 'Simamia Watumiaji',
+    featuredTitle: role === 'SUPER_ADMIN' ? t('ov.admin.featTitleSuper') : t('ov.admin.featTitle'),
+    featuredBody: role === 'SUPER_ADMIN' ? t('ov.admin.featBodySuper') : t('ov.admin.featBody'),
+    featuredCta: role === 'SUPER_ADMIN' ? t('ov.admin.featCtaSuper') : t('ov.admin.featCta'),
     featuredTargetTab: role === 'SUPER_ADMIN' ? 'settings' : 'users',
     ringPercent: pct(k.deliveredOrders, k.totalOrders),
-    ringLabel: 'Oda Zilizofikishwa',
-    quickActions: qa([['Oda', 'orders'], ['Watumiaji', 'users'], ['Kamisheni', 'referrals'], ['Tahadhari', 'alerts']]),
+    ringLabel: t('ov.admin.ringLabel'),
+    quickActions: qa([[t('nav.orders'), 'orders'], [t('nav.users'), 'users'], [t('nav.commissions'), 'referrals'], [t('nav.alerts'), 'alerts']]),
   };
 }
 
-async function loadVendor(): Promise<OverviewData> {
+async function loadVendor(lang: Lang): Promise<OverviewData> {
+  const t = (k: Parameters<typeof translate>[1], p?: Record<string, string | number>) => translate(lang, k, p);
   const [s, o] = await Promise.all([api.vendorSummary(), api.vendorOrders()]);
   const k = s.kpis;
   const active = o.orders.filter(x => !['DELIVERED', 'CANCELLED', 'REJECTED'].includes(x.status));
   const totalQty = s.topItems.reduce((a, b) => a + b.qty, 0);
   return {
     kpis: kpis(
-      ['Oda Zinazosubiri', 'Mauzo ya Leo', 'Mauzo Yote', 'Zilizofikishwa Leo'],
+      [t('ov.vendor.kpi1'), t('ov.vendor.kpi2'), t('ov.vendor.kpi3'), t('ov.vendor.kpi4')],
       [nf(k.pendingToday), money(k.todayRevenueTzs), money(k.totalRevenueTzs), nf(k.deliveredToday)],
-      [`Zinaendelea ${nf(k.activeToday)}`, `Ukadiriaji ${(k.rating || 0).toFixed(1)}`, `Zilizoghairiwa ${nf(k.cancelledCount)}`, `Waliorudia ${nf(k.returningCustomers)}`],
+      [t('ov.vendor.d1', { n: nf(k.activeToday) }), t('ov.vendor.d2', { r: (k.rating || 0).toFixed(1) }), t('ov.vendor.d3', { n: nf(k.cancelledCount) }), t('ov.vendor.d4', { n: nf(k.returningCustomers) })],
     ),
-    chartTitle: 'Mauzo kwa Siku',
+    chartTitle: t('ov.vendor.chartTitle'),
     chartUnit: 'TZS',
     chartSeries: toSeries(s.series, 'revenue'),
-    activities: active.slice(0, 5).map(x => ({ id: x.id, text: `${x.orderRef} • ${x.customerFirstName}`, time: ago(x.createdAt), tone: 'teal' as const })),
-    leaderboardTitle: 'Bidhaa Zinazouzika Zaidi',
-    leaders: s.topItems.slice(0, 5).map((t, i) => ({ rank: i + 1, name: t.name, metric: `${nf(t.qty)} zimeuzwa` })),
-    ordersTitle: 'Oda Zinazoendelea',
-    ordersLinkLabel: 'Tazama oda zote →',
+    activities: active.slice(0, 5).map(x => ({ id: x.id, text: `${x.orderRef} • ${x.customerFirstName}`, time: ago(x.createdAt, lang), tone: 'teal' as const })),
+    leaderboardTitle: t('ov.vendor.leaderboardTitle'),
+    leaders: s.topItems.slice(0, 5).map((it, i) => ({ rank: i + 1, name: it.name, metric: t('ov.vendor.soldMetric', { n: nf(it.qty) }) })),
+    ordersTitle: t('ov.vendor.ordersTitle'),
+    ordersLinkLabel: t('ov.vendor.ordersLink'),
     ordersTargetTab: 'vendor-orders',
-    orders: active.slice(0, 3).map(x => ({ id: x.id, ...dayMonth(x.createdAt), title: `${x.orderRef} • ${x.customerFirstName}`, meta: `${x.zoneName} • ${x.deliveryLandmark}`, status: x.status, time: ago(x.createdAt) })),
-    progressTitle: 'Bidhaa Bora (Sehemu ya Mauzo)',
-    progress: s.topItems.slice(0, 4).map((t, i) => ({ id: `p${i}`, label: t.name, percent: pct(t.qty, totalQty) })),
-    featuredTitle: 'Sasisha Menyu Yako',
-    featuredBody: 'Weka bei na upatikanaji wa bidhaa zako ziwe sahihi.',
-    featuredCta: 'Fungua Menyu',
+    orders: active.slice(0, 3).map(x => ({ id: x.id, ...dayMonth(x.createdAt), title: `${x.orderRef} • ${x.customerFirstName}`, meta: `${x.zoneName} • ${x.deliveryLandmark}`, status: x.status, time: ago(x.createdAt, lang) })),
+    progressTitle: t('ov.vendor.progressTitle'),
+    progress: s.topItems.slice(0, 4).map((it, i) => ({ id: `p${i}`, label: it.name, percent: pct(it.qty, totalQty) })),
+    featuredTitle: t('ov.vendor.featTitle'),
+    featuredBody: t('ov.vendor.featBody'),
+    featuredCta: t('ov.vendor.featCta'),
     featuredTargetTab: 'vendor-menu',
     ringPercent: Math.round(k.returningPct || 0),
-    ringLabel: 'Wateja Waliorudia',
-    quickActions: qa([['Oda', 'vendor-orders'], ['Menyu', 'vendor-menu'], ['Ripoti', 'vendor-reports'], ['Muhtasari', 'vendor-overview']]),
+    ringLabel: t('ov.vendor.ringLabel'),
+    quickActions: qa([[t('nav.orders'), 'vendor-orders'], [t('nav.menu'), 'vendor-menu'], [t('nav.reports'), 'vendor-reports'], [t('nav.overview'), 'vendor-overview']]),
   };
 }
 
-async function loadDelivery(): Promise<OverviewData> {
+async function loadDelivery(lang: Lang): Promise<OverviewData> {
+  const t = (k: Parameters<typeof translate>[1], p?: Record<string, string | number>) => translate(lang, k, p);
   const [s, o] = await Promise.all([api.deliverySummary(), api.deliveryOrders()]);
   const onTime = s.totalDeliveries > 0 ? Math.max(0, 100 - Math.round(s.lateRatePct || 0)) : 0;
   return {
     kpis: kpis(
-      ['Delivery za Leo', 'Mapato ya Leo', 'Delivery Zote', 'Ukadiriaji'],
+      [t('ov.delivery.kpi1'), t('ov.delivery.kpi2'), t('ov.delivery.kpi3'), t('ov.delivery.kpi4')],
       [nf(s.todayDeliveries), money(s.todayEarningsTzs), nf(s.totalDeliveries), (s.rating || 0).toFixed(1)],
-      ['Leo', `Jumla ${money(s.totalEarningsTzs)}`, 'Tangu mwanzo', s.ratingCount ? `Maoni ${nf(s.ratingCount)}` : 'Hakuna maoni bado'],
+      [t('common.today'), t('ov.delivery.d2', { amount: money(s.totalEarningsTzs) }), t('ov.delivery.d3'), s.ratingCount ? t('ov.delivery.d4Reviews', { n: nf(s.ratingCount) }) : t('ov.delivery.d4None')],
     ),
-    chartTitle: 'Delivery kwa Siku',
+    chartTitle: t('ov.delivery.chartTitle'),
     chartUnit: 'delivery',
     chartSeries: toSeries(s.series, 'orders'),
-    activities: o.active.slice(0, 5).map(x => ({ id: x.id, text: `${x.orderRef} • ${x.vendorName}`, time: ago(x.createdAt), tone: 'teal' as const })),
-    leaderboardTitle: 'Oda Zinazopatikana',
+    activities: o.active.slice(0, 5).map(x => ({ id: x.id, text: `${x.orderRef} • ${x.vendorName}`, time: ago(x.createdAt, lang), tone: 'teal' as const })),
+    leaderboardTitle: t('ov.delivery.leaderboardTitle'),
     leaders: o.available.slice(0, 5).map((x, i) => ({ rank: i + 1, name: `${x.orderRef} • ${x.vendorName}`, metric: `TZS ${nf(x.deliveryFeeTzs)}` })),
-    ordersTitle: 'Oda Zilizopangiwa',
-    ordersLinkLabel: 'Tazama safari →',
+    ordersTitle: t('ov.delivery.ordersTitle'),
+    ordersLinkLabel: t('ov.delivery.ordersLink'),
     ordersTargetTab: 'delivery',
-    orders: o.active.slice(0, 3).map(x => ({ id: x.id, ...dayMonth(x.createdAt), title: `${x.orderRef} • ${x.vendorName}`, meta: `${x.zoneName} • ${x.deliveryLandmark}`, status: x.status, time: ago(x.createdAt) })),
-    progressTitle: 'Utendaji Wako',
+    orders: o.active.slice(0, 3).map(x => ({ id: x.id, ...dayMonth(x.createdAt), title: `${x.orderRef} • ${x.vendorName}`, meta: `${x.zoneName} • ${x.deliveryLandmark}`, status: x.status, time: ago(x.createdAt, lang) })),
+    progressTitle: t('ov.delivery.progressTitle'),
     progress: [
-      { id: 'p1', label: 'Ufikishaji kwa Wakati', percent: onTime },
-      { id: 'p2', label: 'Ukadiriaji wa Wateja', percent: Math.round(((s.rating || 0) / 5) * 100) },
+      { id: 'p1', label: t('ov.delivery.p1'), percent: onTime },
+      { id: 'p2', label: t('ov.delivery.p2'), percent: Math.round(((s.rating || 0) / 5) * 100) },
     ],
-    featuredTitle: 'Uko Tayari kwa Safari?',
-    featuredBody: 'Angalia oda zinazopatikana na uanze kupata mapato.',
-    featuredCta: 'Fungua Safari',
+    featuredTitle: t('ov.delivery.featTitle'),
+    featuredBody: t('ov.delivery.featBody'),
+    featuredCta: t('ov.delivery.featCta'),
     featuredTargetTab: 'delivery',
     ringPercent: onTime,
-    ringLabel: 'Ufikishaji kwa Wakati',
-    quickActions: qa([['Safari', 'delivery'], ['Mapato', 'delivery-earnings'], ['Muhtasari', 'delivery'], ['Tatizo', 'delivery']]),
+    ringLabel: t('ov.delivery.ringLabel'),
+    quickActions: qa([[t('nav.trips'), 'delivery'], [t('nav.earnings'), 'delivery-earnings'], [t('nav.overview'), 'delivery'], [t('common.support'), 'delivery']]),
   };
 }
 
-async function loadReferral(): Promise<OverviewData> {
+async function loadReferral(lang: Lang): Promise<OverviewData> {
+  const t = (k: Parameters<typeof translate>[1], p?: Record<string, string | number>) => translate(lang, k, p);
   const r = await api.referralMe();
   const st = r.stats;
   const active = st.activeCustomers ?? 0;
   const refs = r.referrals ?? [];
   return {
     kpis: kpis(
-      ['Wateja Waliorejeshwa', 'Kamisheni Zinazosubiri', 'Zinazopatikana', 'Zilizolipwa'],
-      [nf(st.referredCount), money(st.pendingTzs), money(st.availableTzs), money(st.paidTzs)],
-      [`Hai ${nf(active)}`, 'Zinakomaa', 'Tayari kutoa', 'Jumla iliyolipwa'],
+      [t('ov.ref.kpi1'), t('ov.ref.kpi2'), t('ov.ref.kpi3'), t('ov.ref.kpi4')],
+      [nf(st.referredCount), money(st.pendingTzs + st.availableTzs + st.paidTzs), money(st.pendingTzs), money(st.paidTzs)],
+      [t('ov.ref.d1', { n: nf(active) }), t('ov.ref.d2', { amount: money(st.availableTzs) }), t('ov.ref.d3'), t('ov.ref.d4')],
     ),
-    chartTitle: 'Referrals',
+    chartTitle: t('ov.ref.chartTitle'),
     chartUnit: 'referrals',
     chartSeries: [],
-    activities: refs.slice(0, 5).map(x => ({ id: x.id, text: `${x.customerFirstName} • oda ${x.orderCount}`, time: ago(x.signupDate), tone: 'teal' as const })),
-    leaderboardTitle: 'Referrals Zako',
+    activities: refs.slice(0, 5).map(x => ({ id: x.id, text: `${x.customerFirstName} • ${x.orderCount}`, time: ago(x.signupDate, lang), tone: 'teal' as const })),
+    leaderboardTitle: t('ov.ref.leaderboardTitle'),
     leaders: refs.slice(0, 5).map((x, i) => ({ rank: i + 1, name: x.customerFirstName, metric: `TZS ${nf(x.commissionEarnedTzs)}` })),
-    ordersTitle: 'Commission Zinazokomaa',
-    ordersLinkLabel: 'Tazama pochi →',
+    ordersTitle: t('ov.ref.ordersTitle'),
+    ordersLinkLabel: t('ov.ref.ordersLink'),
     ordersTargetTab: 'ref-wallet',
     orders: r.commissions.slice(0, 3).map(c => ({
       id: c.id, ...dayMonth(c.createdAt),
       title: c.orderRef, meta: `${c.ratePercent}% • TZS ${nf(c.amountTzs)}`,
       status: c.status, time: '',
     })),
-    progressTitle: 'Maendeleo ya Referrals',
+    progressTitle: t('ov.ref.progressTitle'),
     progress: [
-      { id: 'p1', label: 'Wateja Hai', percent: pct(active, st.referredCount) },
-      { id: 'p2', label: 'Walioagiza Oda', percent: pct(st.completedOrders ?? 0, st.referredCount) },
+      { id: 'p1', label: t('ov.ref.p1'), percent: pct(active, st.referredCount) },
+      { id: 'p2', label: t('ov.ref.p2'), percent: pct(st.completedOrders ?? 0, st.referredCount) },
     ],
-    featuredTitle: 'Chukua Kamisheni Yako',
-    featuredBody: 'Angalia kamisheni zako na uombe malipo.',
-    featuredCta: 'Fungua Pochi',
+    featuredTitle: t('ov.ref.featTitle'),
+    featuredBody: t('ov.ref.featBody'),
+    featuredCta: t('ov.ref.featCta'),
     featuredTargetTab: 'ref-wallet',
     ringPercent: pct(active, st.referredCount),
-    ringLabel: 'Wateja Hai',
-    quickActions: qa([['Link & QR', 'ref-link'], ['Referrals', 'ref-list'], ['Pochi', 'ref-wallet'], ['Muhtasari', 'ref-overview']]),
+    ringLabel: t('ov.ref.ringLabel'),
+    quickActions: qa([[t('nav.linkQr'), 'ref-link'], [t('nav.referrals'), 'ref-list'], [t('nav.wallet'), 'ref-wallet'], [t('nav.overview'), 'ref-overview']]),
   };
 }
 
 export type OverviewState = { data: OverviewData | null; loading: boolean; error: string | null };
 
-export function useOverview(role: UserRole): OverviewState {
+export function useOverview(role: UserRole, lang: Lang = 'sw'): OverviewState {
   const [state, setState] = useState<OverviewState>({ data: null, loading: true, error: null });
   useEffect(() => {
     let cancelled = false;
     setState({ data: null, loading: true, error: null });
-    const run = role === 'VENDOR' ? loadVendor()
-      : role === 'DELIVERY_AGENT' ? loadDelivery()
-        : role === 'REFERRAL_AGENT' ? loadReferral()
-          : loadAdmin(role);
+    const run = role === 'VENDOR' ? loadVendor(lang)
+      : role === 'DELIVERY_AGENT' ? loadDelivery(lang)
+        : role === 'REFERRAL_AGENT' ? loadReferral(lang)
+          : loadAdmin(role, lang);
     run.then(
       data => { if (!cancelled) setState({ data, loading: false, error: null }); },
-      (e: unknown) => { if (!cancelled) setState({ data: null, loading: false, error: e instanceof Error ? e.message : 'Imeshindwa kupakia data' }); },
+      (e: unknown) => { if (!cancelled) setState({ data: null, loading: false, error: e instanceof Error ? e.message : translate(lang, 'common.loadError') }); },
     );
     return () => { cancelled = true; };
-  }, [role]);
+  }, [role, lang]);
   return state;
 }

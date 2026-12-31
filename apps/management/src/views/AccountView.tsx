@@ -1,5 +1,6 @@
-import { Camera, KeyRound, Lock, MessageSquarePlus, Save, UserCircle } from 'lucide-react';
+import { Camera, Globe, KeyRound, Lock, MessageSquarePlus, Save, UserCircle } from 'lucide-react';
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { LanguageSwitcher, useI18n } from '../i18n/LanguageContext';
 import { api, type User } from '../lib/api';
 import { resizeAvatarToBlob, resolveMediaUrl } from '../lib/image';
 
@@ -12,6 +13,7 @@ export function AccountView({
   onUserUpdated: (next: User) => void;
   notify: (msg: string) => void;
 }) {
+  const { t } = useI18n();
   const fileRef = useRef<HTMLInputElement>(null);
   const [fullName, setFullName] = useState(user.fullName);
   const [email, setEmail] = useState(user.email ?? '');
@@ -47,7 +49,7 @@ export function AccountView({
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 2.5 * 1024 * 1024) {
-      setError('Ukubwa wa picha usizidi 2.5 MB.');
+      setError(t('account.avatarSizeErr'));
       return;
     }
     setError('');
@@ -57,9 +59,9 @@ export function AccountView({
       const { avatarUrl: uploadedUrl } = await api.uploadAvatar(resized);
       setAvatarUrl(uploadedUrl);
       onUserUpdated({ ...user, avatarUrl: uploadedUrl });
-      notify('Picha ya wasifu imepakiwa (256px)!');
+      notify(t('account.avatarUploaded'));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Imeshindikana kupakia picha.');
+      setError(cause instanceof Error ? cause.message : t('account.avatarUploadErr'));
     } finally {
       setSavingProfile(false);
     }
@@ -75,9 +77,9 @@ export function AccountView({
         email: email.trim() || null,
       });
       onUserUpdated(updated);
-      notify('Wasifu umehifadhiwa!');
+      notify(t('account.profileSaved'));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Imeshindikana kuhifadhi wasifu.');
+      setError(cause instanceof Error ? cause.message : t('account.profileSaveErr'));
     } finally {
       setSavingProfile(false);
     }
@@ -91,9 +93,9 @@ export function AccountView({
       await api.changePassword({ currentPassword, newPassword });
       setCurrentPassword('');
       setNewPassword('');
-      notify('Nenosiri limebadilishwa!');
+      notify(t('account.passwordUpdated'));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Imeshindikana kubadilisha nenosiri.');
+      setError(cause instanceof Error ? cause.message : t('account.passwordErr'));
     } finally {
       setSavingPwd(false);
     }
@@ -102,11 +104,11 @@ export function AccountView({
   async function savePayoutPin(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!/^\d{4}$/.test(newPin)) {
-      setError('PIN ya malipo lazima iwe na tarakimu 4.');
+      setError(t('account.pinInvalid'));
       return;
     }
     if (newPin !== confirmPin) {
-      setError('PIN hazifanani. Hakikisha umezirudia kwa usahihi.');
+      setError(t('account.pinMismatch'));
       return;
     }
     setSavingPin(true);
@@ -121,9 +123,9 @@ export function AccountView({
       setCurrentPin('');
       setNewPin('');
       setConfirmPin('');
-      notify('PIN ya Usalama (Omba Malipo) imehifadhiwa!');
+      notify(t('account.pinSaved'));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Imeshindikana kuhifadhi PIN.');
+      setError(cause instanceof Error ? cause.message : t('account.pinSaveErr'));
     } finally {
       setSavingPin(false);
     }
@@ -137,9 +139,9 @@ export function AccountView({
     try {
       await api.submitFeedback({ category: fbCategory, message: fbMessage.trim() });
       setFbMessage('');
-      notify('Asante! Taarifa yako imetumwa kwa Admin.');
+      notify(t('account.feedbackSent'));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Imeshindikana kutuma taarifa.');
+      setError(cause instanceof Error ? cause.message : t('account.feedbackErr'));
     } finally {
       setSendingFb(false);
     }
@@ -149,12 +151,26 @@ export function AccountView({
     <div className="mx-auto max-w-4xl space-y-5">
       {error && <div role="alert" aria-live="assertive" className="rounded-xl border border-error/40 bg-error/10 px-4 py-2.5 text-sm font-semibold text-error">{error}</div>}
 
+      {/* Language Switcher Card */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-4 shadow-card">
+        <div className="flex items-center gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-tint text-brand-primary">
+            <Globe size={18} aria-hidden="true" />
+          </span>
+          <div>
+            <p className="text-sm font-extrabold text-text">{t('lang.label')}</p>
+            <p className="text-xs text-text-muted">{t('account.langDesc')}</p>
+          </div>
+        </div>
+        <LanguageSwitcher variant="light" />
+      </div>
+
       <div className="grid gap-5 lg:grid-cols-2">
         {/* Wasifu & Mipangilio */}
         <form onSubmit={saveProfile} className="space-y-4 rounded-2xl border border-border bg-surface p-5 shadow-card">
           <div className="flex items-center gap-2">
             <UserCircle size={20} className="text-brand-primary" aria-hidden="true" />
-            <h2 className="font-display text-base font-extrabold text-text">Wasifu &amp; Mipangilio</h2>
+            <h2 className="font-display text-base font-extrabold text-text">{t('account.title')}</h2>
           </div>
 
           <div className="flex items-center gap-4">
@@ -169,7 +185,7 @@ export function AccountView({
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
-                aria-label="Badili picha ya wasifu"
+                aria-label={t('account.changeAvatarAria')}
                 className="absolute -bottom-1 -right-1 grid size-11 place-items-center rounded-full border border-border bg-surface text-brand-primary shadow-card hover:bg-tint"
               >
                 <Camera size={14} aria-hidden="true" />
@@ -185,7 +201,7 @@ export function AccountView({
                 </span>
                 {savingProfile && (
                   <span role="status" aria-live="polite" className="text-[11px] font-semibold text-brand-primary">
-                    Inapakia…
+                    {t('common.loading')}
                   </span>
                 )}
               </div>
@@ -193,17 +209,17 @@ export function AccountView({
           </div>
 
           <label className="block space-y-1 text-xs font-semibold text-text-secondary">
-            <span>Jina kamili</span>
+            <span>{t('account.fullName')}</span>
             <input required value={fullName} onChange={e => setFullName(e.target.value)} className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
           </label>
 
           <label className="block space-y-1 text-xs font-semibold text-text-secondary">
-            <span>Barua pepe</span>
+            <span>{t('account.email')}</span>
             <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="jina@oda.app" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
           </label>
 
           <button type="submit" disabled={savingProfile} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-brand-primary text-sm font-bold text-surface hover:bg-brand-green disabled:opacity-50">
-            <Save size={16} aria-hidden="true" /> {savingProfile ? 'Inahifadhi…' : 'Hifadhi Wasifu'}
+            <Save size={16} aria-hidden="true" /> {t(savingProfile ? 'common.saving' : 'account.saveProfile')}
           </button>
         </form>
 
@@ -212,12 +228,12 @@ export function AccountView({
           <form onSubmit={savePassword} className="space-y-3 rounded-2xl border border-border bg-surface p-5 shadow-card">
             <div className="flex items-center gap-2">
               <KeyRound size={18} className="text-brand-primary" aria-hidden="true" />
-              <h2 className="font-display text-base font-extrabold text-text">Badili Nenosiri</h2>
+              <h2 className="font-display text-base font-extrabold text-text">{t('account.changePasswordTitle')}</h2>
             </div>
-            <input required type="password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} placeholder="Nenosiri la sasa" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
-            <input required type="password" minLength={8} value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="Nenosiri jipya (angalau herufi 8)" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+            <input required type="password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} placeholder={t('account.currentPassword')} className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+            <input required type="password" minLength={8} value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder={t('account.newPassword')} className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
             <button type="submit" disabled={savingPwd} className="min-h-11 w-full rounded-full border border-brand-primary bg-surface text-xs font-bold text-brand-primary hover:bg-tint disabled:opacity-50">
-              {savingPwd ? 'Inabadilisha…' : 'Sasisha Nenosiri'}
+              {t(savingPwd ? 'account.updatingPassword' : 'account.updatePassword')}
             </button>
           </form>
 
@@ -226,13 +242,13 @@ export function AccountView({
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Lock size={18} className="text-brand-primary" aria-hidden="true" />
-                <h2 className="font-display text-base font-extrabold text-text">PIN ya Usalama (Omba Malipo)</h2>
+                <h2 className="font-display text-base font-extrabold text-text">{t('account.pinTitle')}</h2>
               </div>
               <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${hasPin ? 'bg-success/15 text-brand-green' : 'bg-brand-gold/25 text-text'}`}>
-                {hasPin ? 'Imewekwa' : 'Haijawekwa'}
+                {t(hasPin ? 'account.pinSetBadge' : 'account.pinNotSetBadge')}
               </span>
             </div>
-            <p className="text-xs text-text-muted">Inahitajika kila unapoomba malipo (withdrawal) kwa usalama wa salio lako.</p>
+            <p className="text-xs text-text-muted">{t('account.pinDesc')}</p>
             {hasPin && (
               <input
                 type="password"
@@ -241,7 +257,7 @@ export function AccountView({
                 required
                 value={currentPin}
                 onChange={e => setCurrentPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                placeholder="PIN ya sasa (••••)"
+                placeholder={t('account.pinCurrent')}
                 className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-center font-mono text-base font-bold tracking-[0.4em] text-text"
               />
             )}
@@ -253,7 +269,7 @@ export function AccountView({
                 required
                 value={newPin}
                 onChange={e => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                placeholder="PIN mpya"
+                placeholder={t('account.pinNew')}
                 className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-center font-mono text-base font-bold tracking-[0.4em] text-text"
               />
               <input
@@ -263,12 +279,12 @@ export function AccountView({
                 required
                 value={confirmPin}
                 onChange={e => setConfirmPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                placeholder="Rudia PIN"
+                placeholder={t('account.pinConfirm')}
                 className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-center font-mono text-base font-bold tracking-[0.4em] text-text"
               />
             </div>
             <button type="submit" disabled={savingPin} className="min-h-11 w-full rounded-full bg-brand-primary text-xs font-bold text-surface hover:bg-brand-green disabled:opacity-50">
-              {savingPin ? 'Inahifadhi…' : hasPin ? 'Badili PIN ya Malipo' : 'Weka PIN ya Malipo'}
+              {t(savingPin ? 'common.saving' : 'account.pinSave')}
             </button>
           </form>
 
@@ -276,17 +292,17 @@ export function AccountView({
           <form onSubmit={sendFeedback} className="space-y-3 rounded-2xl border border-border bg-surface p-5 shadow-card">
             <div className="flex items-center gap-2">
               <MessageSquarePlus size={18} className="text-brand-accent" aria-hidden="true" />
-              <h2 className="font-display text-base font-extrabold text-text">Tuma Changamoto / Maboresho</h2>
+              <h2 className="font-display text-base font-extrabold text-text">{t('account.feedbackTitle')}</h2>
             </div>
             <select value={fbCategory} onChange={e => setFbCategory(e.target.value)} className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-xs font-semibold text-text">
-              <option value="Pendekezo la Maboresho">Pendekezo la Maboresho</option>
-              <option value="Hitilafu ya Mfumo">Hitilafu ya Mfumo</option>
-              <option value="Tatizo la Oda">Tatizo la Oda</option>
-              <option value="Mengineyo">Mengineyo</option>
+              <option value="Pendekezo la Maboresho">{t('account.feedbackDefaultCat')}</option>
+              <option value="Hitilafu ya Mfumo">System Bug</option>
+              <option value="Tatizo la Oda">Order Issue</option>
+              <option value="Mengineyo">Other</option>
             </select>
-            <textarea required rows={3} maxLength={800} value={fbMessage} onChange={e => setFbMessage(e.target.value)} placeholder="Eleza changamoto au pendekezo lako kwa timu ya ODA…" className="w-full rounded-xl border border-border bg-app-bg p-3 text-sm text-text" />
+            <textarea required rows={3} maxLength={800} value={fbMessage} onChange={e => setFbMessage(e.target.value)} placeholder={t('account.feedbackPlaceholder')} className="w-full rounded-xl border border-border bg-app-bg p-3 text-sm text-text" />
             <button type="submit" disabled={sendingFb} className="min-h-11 w-full rounded-full bg-brand-accent text-xs font-bold text-surface hover:bg-brand-orange-dark disabled:opacity-50">
-              {sendingFb ? 'Inatuma…' : 'Tuma kwa Admin'}
+              {t(sendingFb ? 'account.feedbackSending' : 'account.feedbackSend')}
             </button>
           </form>
         </div>

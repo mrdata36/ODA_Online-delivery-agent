@@ -8,6 +8,7 @@ import { OrderAgeBadge } from '../components/OrderAgeBadge';
 import { PayoutPinModal } from '../components/PayoutPinModal';
 import { QrCodeSvg, QrScannerModal } from '../components/QrHandoff';
 import { StatusPill, tzs } from '../components/Widgets';
+import { useI18n } from '../i18n/LanguageContext';
 import { api, type DeliveryOrder, type DeliverySummary, type User } from '../lib/api';
 
 export function DeliveryView({
@@ -25,6 +26,7 @@ export function DeliveryView({
   onOpenNotifs?: () => void;
   onNavigate?: (tab: string) => void;
 }) {
+  const { t } = useI18n();
   const [isAvailable, setIsAvailable] = useState(false);
   const [available, setAvailable] = useState<DeliveryOrder[]>([]);
   const [active, setActive] = useState<DeliveryOrder[]>([]);
@@ -93,8 +95,8 @@ export function DeliveryView({
         <div className="flex items-center gap-3">
           <Power size={22} className={hasActiveOrder ? 'text-brand-accent' : isAvailable ? 'text-brand-green' : 'text-muted'} />
           <div>
-            <p className="font-display text-base font-bold">{hasActiveOrder ? 'Uko kwenye Safari' : isAvailable ? 'Nipo tayari' : 'Sipo'}</p>
-            <p className="text-xs text-muted">{hasActiveOrder ? 'Kamilisha au achia oda ya sasa kabla ya kuchukua nyingine' : isAvailable ? 'Unapokea mapendekezo ya oda' : 'Gusa ili uanze safari'}</p>
+            <p className="font-display text-base font-bold">{hasActiveOrder ? t('delivery.activeTitle') : t(isAvailable ? 'delivery.online' : 'delivery.offline')}</p>
+            <p className="text-xs text-muted">{hasActiveOrder ? t('delivery.activeTitle') : isAvailable ? t('delivery.availableTitle') : t('delivery.offline')}</p>
           </div>
         </div>
         <StatusPill status={hasActiveOrder ? 'KWENYE SAFARI' : isAvailable ? 'ONLINE' : 'OFFLINE'} />
@@ -107,7 +109,7 @@ export function DeliveryView({
           <AgentWalletHeader
             userName={user?.fullName ?? 'Delivery Agent'}
             avatarUrl={user?.avatarUrl}
-            balanceLabel="Mapato ya Delivery"
+            balanceLabel={t('nav.earnings')}
             availableTzs={summary?.totalEarningsTzs ?? 0}
             pendingTzs={summary?.todayEarningsTzs ?? 0}
             codeBadge={hasActiveOrder ? 'KWENYE SAFARI' : isAvailable ? 'ONLINE' : 'OFFLINE'}
@@ -115,19 +117,19 @@ export function DeliveryView({
             onSupport={() => onNavigate?.('account')}
             onBell={onOpenNotifs}
             actions={[
-              { id: 'payout', label: 'Omba Malipo', icon: <ArrowUpRight size={20} />, onClick: () => setPinModalOpen(true) },
-              { id: 'online', label: isAvailable ? 'Nipo Tayari' : 'Sipo', icon: <Power size={20} />, disabled: hasActiveOrder, onClick: () => void toggleOnline() },
-              { id: 'orders', label: 'Oda / Safari', icon: <Bike size={20} />, onClick: () => onNavigate?.('delivery') },
+              { id: 'payout', label: t('referral.requestPayout'), icon: <ArrowUpRight size={20} />, onClick: () => setPinModalOpen(true) },
+              { id: 'online', label: t(isAvailable ? 'delivery.online' : 'delivery.offline'), icon: <Power size={20} />, disabled: hasActiveOrder, onClick: () => void toggleOnline() },
+              { id: 'orders', label: t('nav.trips'), icon: <Bike size={20} />, onClick: () => onNavigate?.('delivery') },
               { id: 'qr', label: 'QR Code', icon: <QrCode size={20} />, onClick: () => { if (active[0]) setScanDeliveryId(active[0].id); else onNavigate?.('delivery'); } },
             ]}
           />
           <EarningsDashboard
-          title="Mapato ya Delivery"
+          title={t('nav.earnings')}
           totalIncomeTzs={summary?.totalEarningsTzs ?? 0}
-          deltaText={`Leo: ${tzs(summary?.todayEarningsTzs ?? 0)}`}
-          totalCountLabel="Jumla ya Safari"
+          deltaText={`${t('common.today')}: ${tzs(summary?.todayEarningsTzs ?? 0)}`}
+          totalCountLabel={t('ov.delivery.kpi3')}
           totalCount={summary?.totalDeliveries ?? 0}
-          rateLabel="Kwa Wakati"
+          rateLabel={t('ov.delivery.p1')}
           ratePercent={Math.max(0, 100 - (summary?.lateRatePct ?? 0))}
           series={(summary?.series ?? []).map(s => ({ label: s.label, value: s.revenue }))}
           activities={[

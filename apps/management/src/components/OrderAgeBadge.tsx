@@ -5,6 +5,7 @@ import {
   getPendingAgeSeverity,
   ORDER_AGE_REFRESH_MS,
 } from '../config/orderThresholds';
+import { useI18n } from '../i18n/LanguageContext';
 import { getSyncedNow } from '../lib/clock';
 
 /**
@@ -12,6 +13,7 @@ import { getSyncedNow } from '../lib/clock';
  * Does NOT count down or auto-cancel orders.
  */
 export function OrderAgeBadge({ createdAt }: { createdAt: string }) {
+  const { lang, t } = useI18n();
   const [now, setNow] = useState(getSyncedNow);
 
   useEffect(() => {
@@ -24,7 +26,7 @@ export function OrderAgeBadge({ createdAt }: { createdAt: string }) {
 
   const elapsedMinutes = Math.max(0, Math.floor((now - createdMs) / 60_000));
   const severity = getPendingAgeSeverity(elapsedMinutes);
-  const label = formatOrderElapsed(elapsedMinutes);
+  const label = formatOrderElapsed(elapsedMinutes, lang);
 
   const style = severity === 'critical'
     ? 'border-error/40 bg-error/15 text-error'
@@ -35,7 +37,7 @@ export function OrderAgeBadge({ createdAt }: { createdAt: string }) {
   return (
     <span
       className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${style}`}
-      aria-label={`Umri wa oda: ${label}`}
+      aria-label={t('age.aria', { label })}
     >
       <Clock3 size={12} className="shrink-0" aria-hidden="true" />
       {label}

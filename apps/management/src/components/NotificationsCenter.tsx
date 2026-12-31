@@ -1,6 +1,8 @@
 import { AlertTriangle, Bell, CheckCheck, ClipboardList, Megaphone, Volume2, VolumeX, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap';
+import { useI18n } from '../i18n/LanguageContext';
+import { formatDate, type Lang, type TranslationKey } from '../i18n/translations';
 import { api, getToken, type User } from '../lib/api';
 import { playNotificationChime, useSoundAlert } from '../lib/sound';
 
@@ -35,15 +37,15 @@ function saveStoredIds(ids: string[]) {
   }
 }
 
-function formatTime(iso: string): string {
+function formatTime(iso: string, lang: Lang): string {
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return 'Sasa';
+  if (Number.isNaN(date.getTime())) return lang === 'en' ? 'Now' : 'Sasa';
   const diffMin = Math.floor((Date.now() - date.getTime()) / 60_000);
-  if (diffMin < 1) return 'Sasa hivi';
-  if (diffMin < 60) return `Dakika ${diffMin} zilizopita`;
+  if (diffMin < 1) return lang === 'en' ? 'Just now' : 'Sasa hivi';
+  if (diffMin < 60) return lang === 'en' ? `${diffMin} min ago` : `Dakika ${diffMin} zilizopita`;
   const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `Saa ${diffHr} zilizopita`;
-  return new Intl.DateTimeFormat('sw-TZ', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Dar_es_Salaam' }).format(date);
+  if (diffHr < 24) return lang === 'en' ? `${diffHr} hr ago` : `Saa ${diffHr} zilizopita`;
+  return formatDate(date, lang);
 }
 
 const SYSTEM_ANNOUNCEMENT: NotificationItem = {
@@ -241,10 +243,10 @@ export function useNotifications(user: User) {
   };
 }
 
-function categoryMeta(category: NotificationCategory) {
+function categoryMeta(category: NotificationCategory): { labelKey: TranslationKey; icon: typeof Bell; badge: string; iconWrap: string } {
   if (category === 'alert') {
     return {
-      label: 'Tahadhari',
+      labelKey: 'notif.catAlert',
       icon: AlertTriangle,
       badge: 'bg-brand-gold/25 text-text',
       iconWrap: 'bg-error/10 text-error',
@@ -252,14 +254,14 @@ function categoryMeta(category: NotificationCategory) {
   }
   if (category === 'order') {
     return {
-      label: 'Oda',
+      labelKey: 'notif.catOrder',
       icon: ClipboardList,
       badge: 'bg-tint text-brand-primary',
       iconWrap: 'bg-brand-primary/10 text-brand-primary',
     };
   }
   return {
-    label: 'Tangazo',
+    labelKey: 'notif.catAnnouncement',
     icon: Megaphone,
     badge: 'bg-success/15 text-brand-green',
     iconWrap: 'bg-success/15 text-brand-green',
@@ -275,6 +277,7 @@ export function MobileNotificationBanner({
   onOpen: () => void;
   onDismiss: () => void;
 }) {
+  const { t } = useI18n();
   if (!item) return null;
   const meta = categoryMeta(item.category);
   const Icon = meta.icon;
@@ -295,7 +298,7 @@ export function MobileNotificationBanner({
       <button
         type="button"
         onClick={onDismiss}
-        aria-label="Funga taarifa"
+        aria-label={t('common.close')}
         className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-full text-text-muted hover:bg-app-bg hover:text-text"
       >
         <X size={15} aria-hidden="true" />
@@ -323,6 +326,7 @@ export function NotificationsDrawer({
   onMarkAllRead: () => void;
   onSelectTab: (tab: string) => void;
 }) {
+  const { lang, t } = useI18n();
   const sound = useSoundAlert();
   const drawerRef = useDialogFocusTrap<HTMLElement>(open, onClose);
 
@@ -345,17 +349,17 @@ export function NotificationsDrawer({
             </span>
             <div>
               <h2 id="notifs-heading" className="font-display text-base font-extrabold text-text">
-                Taarifa &amp; Matangazo
+                {t('notif.title')}
               </h2>
               <p className="text-[11px] font-semibold text-text-muted">
-                {unreadCount > 0 ? `${unreadCount} hazijasomwa` : 'Zote zimesomwa'}
+                {unreadCount > 0 ? `${unreadCount} ${lang === 'en' ? 'unread' : 'hazijasomwa'}` : (lang === 'en' ? 'All caught up' : 'Zote zimesomwa')}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Funga taarifa"
+            aria-label={t('common.close')}
             className="grid min-h-11 min-w-11 place-items-center rounded-full border border-border bg-app-bg text-text hover:bg-tint"
           >
             <X size={17} aria-hidden="true" />
@@ -364,13 +368,13 @@ export function NotificationsDrawer({
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-app-bg px-5 py-2.5">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-text-muted">{items.length} taarifa</span>
+            <span className="text-xs font-semibold text-text-muted">{items.length}</span>
             <button
               type="button"
               onClick={sound.active ? sound.toggleSound : sound.enableSound}
               className="inline-flex min-h-11 items-center gap-1 rounded-full bg-surface px-3 text-xs font-bold text-brand-primary ring-1 ring-inset ring-border hover:bg-tint"
             >
-              {sound.active ? <><Volume2 size={14} aria-hidden="true" /> Zima sauti</> : <><VolumeX size={14} aria-hidden="true" /> Washa sauti</>}
+              {sound.active ? <><Volume2 size={14} aria-hidden="true" /> {t('notif.soundMute')}</> : <><VolumeX size={14} aria-hidden="true" /> {t('notif.soundEnable')}</>}
             </button>
           </div>
           <button
@@ -379,13 +383,13 @@ export function NotificationsDrawer({
             onClick={onMarkAllRead}
             className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-surface px-3.5 text-xs font-bold text-brand-primary ring-1 ring-inset ring-border hover:bg-tint disabled:opacity-40"
           >
-            <CheckCheck size={14} aria-hidden="true" /> Weka zote zimesomwa
+            <CheckCheck size={14} aria-hidden="true" /> {t('notif.markAllRead')}
           </button>
         </div>
 
         <div className="flex-1 space-y-2.5 overflow-y-auto p-4">
           {items.length === 0 ? (
-            <p className="py-10 text-center text-sm text-text-muted">Hakuna taarifa kwa sasa.</p>
+            <p className="py-10 text-center text-sm text-text-muted">{t('notif.emptyTitle')}</p>
           ) : (
             items.map(item => {
               const unread = !readSet.has(item.id);
@@ -411,13 +415,13 @@ export function NotificationsDrawer({
                   </span>
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${meta.badge}`}>{meta.label}</span>
-                      <span className="text-[10px] font-semibold text-text-muted">{formatTime(item.timestamp)}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${meta.badge}`}>{t(meta.labelKey)}</span>
+                      <span className="text-[10px] font-semibold text-text-muted">{formatTime(item.timestamp, lang)}</span>
                     </div>
                     <p className="text-xs font-extrabold text-text">{item.title}</p>
                     <p className="text-xs leading-relaxed text-text-muted">{item.message}</p>
                   </div>
-                  {unread && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-brand-accent" aria-label="Haijasomwa" />}
+                  {unread && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-brand-accent" aria-label={lang === 'en' ? 'Unread' : 'Haijasomwa'} />}
                 </button>
               );
             })

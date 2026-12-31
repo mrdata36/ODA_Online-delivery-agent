@@ -1,6 +1,7 @@
 import { CameraOff, QrCode, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap';
+import { useI18n } from '../i18n/LanguageContext';
 
 /** Deterministic SVG QR matrix (zero external requests, semantic Tailwind tokens). */
 export function QrCodeSvg({ value, className = 'size-40' }: { value: string; className?: string }) {
@@ -83,6 +84,7 @@ export function QrScannerModal({
   onScan: (code: string) => void;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const titleId = useId();
   const dialogRef = useDialogFocusTrap<HTMLDivElement>(true, onClose);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -146,7 +148,7 @@ export function QrScannerModal({
     e.preventDefault();
     const code = extractHandoffCode(manual);
     if (!code) {
-      setError('Ingiza tarakimu 4 sahihi au ujumbe wa QR wa ODA.');
+      setError(t('qr.manualInvalid'));
       return;
     }
     onScan(code);
@@ -168,7 +170,7 @@ export function QrScannerModal({
             <QrCode size={18} className="text-brand-primary" aria-hidden="true" />
             <h2 id={titleId} className="font-display text-base font-extrabold text-text">{title}</h2>
           </div>
-          <button type="button" onClick={onClose} aria-label="Funga scanner" className="grid size-11 place-items-center rounded-full border border-border bg-app-bg text-text">
+          <button type="button" onClick={onClose} aria-label={t('qr.closeScanner')} className="grid size-11 place-items-center rounded-full border border-border bg-app-bg text-text">
             <X size={16} aria-hidden="true" />
           </button>
         </div>
@@ -186,9 +188,7 @@ export function QrScannerModal({
               <div className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center text-xs text-text-muted">
                 <CameraOff size={28} className="text-text-muted" aria-hidden="true" />
                 <span>
-                  {camState === 'loading'
-                    ? 'Inawasha kamera…'
-                    : 'Kamera haipatikani au ruhusa imekataliwa. Tumia kisanduku cha chini kuandika namba.'}
+                  {t(camState === 'loading' ? 'qr.camStarting' : 'qr.camFallback')}
                 </span>
               </div>
             )}
@@ -196,17 +196,17 @@ export function QrScannerModal({
 
           <form onSubmit={submitManual} className="space-y-2.5">
             <label className="block text-xs font-bold text-text-secondary">
-              Au andika namba (tarakimu 4) / QR code
+              {t('qr.manualLabel')}
               <input
                 value={manual}
                 onChange={e => { setError(''); setManual(e.target.value); }}
-                placeholder="Mfano: 4821"
+                placeholder={t('qr.manualPlaceholder')}
                 className="mt-1 min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-center font-mono text-base font-bold tracking-widest text-text"
               />
             </label>
             {error && <p role="alert" aria-live="assertive" className="text-xs font-semibold text-error">{error}</p>}
             <button type="submit" className="min-h-11 w-full rounded-full bg-brand-primary text-sm font-bold text-surface hover:bg-brand-green">
-              Thibitisha Code
+              {t('qr.verifyCode')}
             </button>
           </form>
         </div>

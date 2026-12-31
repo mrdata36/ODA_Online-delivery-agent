@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ConfirmReasonDialog } from '../components/ConfirmReasonDialog';
 import { OrderAgeBadge } from '../components/OrderAgeBadge';
 import { AreaChartCard, EmptyStatePanel, exportCsv, fmtDate, KpiCard, PaginationControls, StatusPill, tzs } from '../components/Widgets';
+import { useI18n } from '../i18n/LanguageContext';
 import {
   api, type AdminAgentsResponse, type AdminAlerts, type AdminCommissionRow,
   type AdminOrder, type AdminOverview, type AdminPaymentRow, type AdminPayout, type AdminUserRow,
@@ -33,6 +34,7 @@ export function AdminView({
   notify: (msg: string) => void;
   onNavigate?: (tab: string) => void;
 }) {
+  const { t, lang } = useI18n();
   const isSuper = role === 'SUPER_ADMIN';
   const [range, setRange] = useState<'today' | '7d' | '30d' | 'all'>('all');
   const [zoneFilter, setZoneFilter] = useState('');
@@ -238,12 +240,12 @@ export function AdminView({
         <>
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-4 shadow-card">
             <div>
-              <h2 className="font-display text-base font-extrabold text-text">Muhtasari wa Jukwaa</h2>
-              <p className="text-xs text-text-muted">Chuja takwimu kwa kipindi na kampasi/eneo.</p>
+              <h2 className="font-display text-base font-extrabold text-text">{t('nav.overview')}</h2>
+              <p className="text-xs text-text-muted">{t('admin.filterDate')} &amp; {t('admin.filterZone')}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex rounded-full border border-border bg-app-bg p-0.5">
-                {([['today', 'Leo'], ['7d', 'Siku 7'], ['30d', 'Siku 30'], ['all', 'Zote']] as const).map(([val, label]) => (
+                {([['today', t('common.today')], ['7d', lang === 'en' ? '7 days' : 'Siku 7'], ['30d', lang === 'en' ? '30 days' : 'Siku 30'], ['all', t('common.all')]] as const).map(([val, label]) => (
                   <button
                     key={val}
                     type="button"
@@ -255,39 +257,39 @@ export function AdminView({
                 ))}
               </div>
               <select
-                aria-label="Chuja eneo"
+                aria-label={t('admin.filterZone')}
                 value={zoneFilter}
                 onChange={e => setZoneFilter(e.target.value)}
                 className="min-h-11 rounded-full border border-border bg-surface px-3 text-xs font-bold text-text"
               >
-                <option value="">Kampasi/Maeneo yote</option>
+                <option value="">{t('admin.allZones')}</option>
                 {zones.map(z => <option key={z.id} value={z.id}>{z.name}</option>)}
               </select>
             </div>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <KpiCard label="Jumla ya Oda" value={k?.totalOrders ?? 0} trend={`${k?.deliveredOrders ?? 0} zimefikishwa`} icon={<ClipboardList size={22} />} accent="teal" />
-            <KpiCard label="Mapato (DELIVERED)" value={tzs(k?.revenueTzs ?? 0)} icon={<TrendingUp size={22} />} accent="green" />
-            <KpiCard label="Wateja & Vendors Hai" value={`${k?.activeCustomers ?? 0} / ${k?.activeVendors ?? 0}`} trend="Wateja / Migahawa" icon={<Users size={22} />} accent="gold" />
-            <KpiCard label="Mawakala Hai" value={`${k?.activeDeliveryAgents ?? 0} / ${k?.activeReferralAgents ?? 0}`} trend="Delivery / Referral" icon={<Bike size={22} />} accent="teal" />
+            <KpiCard label={t('ov.admin.kpi1')} value={k?.totalOrders ?? 0} trend={t('ov.admin.d1', { n: k?.deliveredOrders ?? 0 })} icon={<ClipboardList size={22} />} accent="teal" />
+            <KpiCard label={t('ov.admin.kpi2')} value={tzs(k?.revenueTzs ?? 0)} icon={<TrendingUp size={22} />} accent="green" />
+            <KpiCard label={t('ov.admin.kpi3')} value={`${k?.activeCustomers ?? 0} / ${k?.activeVendors ?? 0}`} trend={lang === 'en' ? 'Customers / Vendors' : 'Wateja / Migahawa'} icon={<Users size={22} />} accent="gold" />
+            <KpiCard label={t('ov.admin.kpi4')} value={`${k?.activeDeliveryAgents ?? 0} / ${k?.activeReferralAgents ?? 0}`} trend="Delivery / Referral" icon={<Bike size={22} />} accent="teal" />
           </div>
 
           <div className="grid gap-3 sm:grid-cols-3">
-            <KpiCard label="Kiwango cha Kughairi" value={`${k?.cancelRatePct ?? 0}%`} icon={<XCircle size={20} />} accent="orange" />
-            <KpiCard label="Wastani wa Delivery" value={`${k?.avgDeliveryMin ?? 0} dk`} icon={<Clock3 size={20} />} accent="gold" />
-            <KpiCard label="Kamisheni Zote" value={tzs(k?.totalCommissionsTzs ?? 0)} icon={<Wallet size={20} />} accent="green" />
+            <KpiCard label={t('ov.admin.p2')} value={`${k?.cancelRatePct ?? 0}%`} icon={<XCircle size={20} />} accent="orange" />
+            <KpiCard label={lang === 'en' ? 'Avg Delivery Time' : 'Wastani wa Delivery'} value={`${k?.avgDeliveryMin ?? 0} ${t('common.minUnit')}`} icon={<Clock3 size={20} />} accent="gold" />
+            <KpiCard label={t('nav.commissions')} value={tzs(k?.totalCommissionsTzs ?? 0)} icon={<Wallet size={20} />} accent="green" />
           </div>
 
           <div className="grid gap-4 xl:grid-cols-3">
             <div className="xl:col-span-2">
               <AreaChartCard
-                title="Mauzo & Oda za Wiki"
-                subtitle="Mwenendo wa jukwaa siku 7 zilizopita"
+                title={t('ov.admin.chartTitle')}
+                subtitle={t('common.thisWeek')}
                 data={overview?.series ?? []}
                 mode="revenue"
-                emptyDescription="Oda zilizokamilika (DELIVERED) zitaonekana hapa pindi mauzo yakianza."
-                emptyActionLabel={onNavigate ? 'Fungua Oda' : undefined}
+                emptyDescription={t('chart.defaultEmpty')}
+                emptyActionLabel={onNavigate ? t('ov.viewOrders') : undefined}
                 onEmptyAction={onNavigate ? () => onNavigate('orders') : undefined}
                 right={
                   <button type="button" onClick={exportPlatformCsv} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-tint px-3 text-xs font-bold text-brand-primary">
@@ -298,13 +300,13 @@ export function AdminView({
             </div>
 
             <div className="flex flex-col rounded-2xl border border-border bg-surface p-5 shadow-card">
-              <h3 className="mb-3 text-base font-bold text-text">Shughuli za Hivi Karibuni</h3>
+              <h3 className="mb-3 text-base font-bold text-text">{t('ov.recentActivities')}</h3>
               {!(overview?.recentActivities ?? []).length ? (
                 <EmptyStatePanel
                   compact
-                  title="Hakuna data bado"
-                  description="Matukio ya oda na usajili yataonekana hapa."
-                  actionLabel={onNavigate ? 'Fungua Oda' : undefined}
+                  title={t('common.noDataYet')}
+                  description={t('ov.noActivities')}
+                  actionLabel={onNavigate ? t('ov.viewOrders') : undefined}
                   onAction={onNavigate ? () => onNavigate('orders') : undefined}
                   className="flex-1"
                 />

@@ -1,13 +1,14 @@
 import { AlertTriangle, X } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap';
+import { useI18n } from '../i18n/LanguageContext';
 
 export function ConfirmReasonDialog({
   title,
   description,
-  confirmLabel = 'Thibitisha',
-  reasonLabel = 'Sababu',
-  reasonPlaceholder = 'Andika sababu fupi…',
+  confirmLabel,
+  reasonLabel,
+  reasonPlaceholder,
   reasonRequired = true,
   busy = false,
   onConfirm,
@@ -23,6 +24,7 @@ export function ConfirmReasonDialog({
   onConfirm: (reason: string) => void | Promise<void>;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const titleId = useId();
   const descId = useId();
   const dialogRef = useDialogFocusTrap<HTMLDivElement>(true, onClose, !busy);
@@ -33,7 +35,7 @@ export function ConfirmReasonDialog({
     event.preventDefault();
     const trimmed = reason.trim();
     if (reasonRequired && trimmed.length < 3) {
-      setError('Tafadhali weka sababu (angalau herufi 3).');
+      setError(t('common.reasonRequired'));
       return;
     }
     setError('');
@@ -68,7 +70,7 @@ export function ConfirmReasonDialog({
             type="button"
             disabled={busy}
             onClick={onClose}
-            aria-label="Funga dirisha"
+            aria-label={t('common.closeDialog')}
             className="grid size-11 shrink-0 place-items-center rounded-full border border-border bg-app-bg text-text hover:bg-tint disabled:opacity-40"
           >
             <X size={16} aria-hidden="true" />
@@ -78,7 +80,7 @@ export function ConfirmReasonDialog({
         <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-3">
           <label className="block space-y-1 text-xs font-semibold text-text-secondary">
             <span>
-              {reasonLabel} {!reasonRequired && <span className="font-normal text-text-muted">(hiari)</span>}
+              {reasonLabel ?? t('common.reason')} {!reasonRequired && <span className="font-normal text-text-muted">{t('common.optional')}</span>}
             </span>
             <textarea
               autoFocus
@@ -90,7 +92,7 @@ export function ConfirmReasonDialog({
                 if (error) setError('');
                 setReason(event.target.value);
               }}
-              placeholder={reasonPlaceholder}
+              placeholder={reasonPlaceholder ?? t('common.reasonPlaceholder')}
               className="w-full rounded-xl border border-border bg-app-bg p-3 text-sm text-text placeholder:text-text-muted focus:border-brand-primary focus:outline-none"
             />
           </label>
@@ -106,14 +108,14 @@ export function ConfirmReasonDialog({
               onClick={onClose}
               className="min-h-11 rounded-full border border-border bg-surface px-4 text-xs font-bold text-text-secondary hover:bg-tint disabled:opacity-40"
             >
-              Ghairi
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
               disabled={busy}
               className="min-h-11 rounded-full bg-error px-5 text-xs font-bold text-surface hover:bg-error/90 disabled:opacity-50"
             >
-              {busy ? 'Inashughulikia…' : confirmLabel}
+              {busy ? t('common.processing') : (confirmLabel ?? t('common.confirm'))}
             </button>
           </div>
         </form>

@@ -4,6 +4,7 @@ import { AgentWalletHeader } from '../components/AgentWalletHeader';
 import { EarningsDashboard } from '../components/EarningsDashboard';
 import { PayoutPinModal } from '../components/PayoutPinModal';
 import { fmtDate, PaginationControls, QrSvg, StatusPill, tzs } from '../components/Widgets';
+import { useI18n } from '../i18n/LanguageContext';
 import { api, type ReferralMeResponse, type User } from '../lib/api';
 
 export function ReferralView({
@@ -21,6 +22,7 @@ export function ReferralView({
   onOpenNotifs?: () => void;
   onNavigate?: (tab: string) => void;
 }) {
+  const { t } = useI18n();
   const [data, setData] = useState<ReferralMeResponse | null>(null);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
@@ -91,10 +93,10 @@ export function ReferralView({
     return (
       <div className="rounded-2xl border border-border bg-surface p-6 text-center">
         <Users className="mx-auto mb-3 text-brand-gold" size={36} />
-        <h2 className="text-xl font-bold text-ink">Omba Kuwa Wakala wa Rufaa</h2>
-        <p className="mt-1 text-sm text-muted">5% oda ya kwanza · 2% marudio siku 30 · siku 7 kusubiri.</p>
+        <h2 className="text-xl font-bold text-ink">{t('referral.applyNow')}</h2>
+        <p className="mt-1 text-sm text-muted">5% · 7 days</p>
         <button type="button" onClick={() => void api.referralApply().then(() => { notify('Ombi limetumwa!'); return load(); })} className="mt-4 min-h-11 rounded-full bg-brand-orange px-6 text-sm font-bold text-surface">
-          Omba Uwakala
+          {t('referral.applyNow')}
         </button>
       </div>
     );
@@ -114,7 +116,7 @@ export function ReferralView({
           <AgentWalletHeader
             userName={user?.fullName ?? 'Wakala'}
             avatarUrl={user?.avatarUrl}
-            balanceLabel="Salio Lako (AVAILABLE)"
+            balanceLabel={t('wallet.balanceLabel')}
             availableTzs={stats.availableTzs}
             pendingTzs={stats.pendingTzs}
             codeBadge={profile?.code}
@@ -122,19 +124,19 @@ export function ReferralView({
             onSupport={() => onNavigate?.('account')}
             onBell={onOpenNotifs}
             actions={[
-              { id: 'payout', label: 'Omba Malipo', icon: <ArrowUpRight size={20} />, disabled: stats.availableTzs <= 0, onClick: () => { setPendingPayoutSubmit(false); setPinModalOpen(true); } },
-              { id: 'share', label: 'Share Link', icon: <Share2 size={20} />, onClick: () => { if (shareUrl !== '#') window.open(shareUrl, '_blank', 'noopener,noreferrer'); } },
-              { id: 'copy', label: 'Copy Code', icon: <Copy size={20} />, onClick: () => { if (profile?.code) void navigator.clipboard.writeText(profile.code).catch(() => {}); notify('Msimbo umenakiliwa!'); } },
+              { id: 'payout', label: t('referral.requestPayout'), icon: <ArrowUpRight size={20} />, disabled: stats.availableTzs <= 0, onClick: () => { setPendingPayoutSubmit(false); setPinModalOpen(true); } },
+              { id: 'share', label: t('referral.shareLink'), icon: <Share2 size={20} />, onClick: () => { if (shareUrl !== '#') window.open(shareUrl, '_blank', 'noopener,noreferrer'); } },
+              { id: 'copy', label: t('referral.copyCode'), icon: <Copy size={20} />, onClick: () => { if (profile?.code) void navigator.clipboard.writeText(profile.code).catch(() => {}); notify('Msimbo umenakiliwa!'); } },
               { id: 'qr', label: 'QR Code', icon: <QrCode size={20} />, onClick: () => onNavigate?.('ref-link') },
             ]}
           />
           <EarningsDashboard
-            title="Mapato ya Uwakala"
+            title={t('earnings.title')}
             totalIncomeTzs={stats.availableTzs + stats.paidTzs + stats.pendingTzs}
-            deltaText={`Available: ${tzs(stats.availableTzs)}`}
-            totalCountLabel="Jumla ya Rufaa"
+            deltaText={`${t('status.AVAILABLE')}: ${tzs(stats.availableTzs)}`}
+            totalCountLabel={t('ov.ref.kpi1')}
             totalCount={stats.referredCount}
-            rateLabel="Ufanisi"
+            rateLabel={t('ov.ref.progressTitle')}
             ratePercent={stats.referredCount > 0 ? Math.round(((stats.completedOrders ?? 0) / stats.referredCount) * 100) : 0}
             series={trend.map(t => ({ label: t.label, value: t.revenue }))}
             activities={(data?.commissions ?? []).slice(0, 6).map(c => ({

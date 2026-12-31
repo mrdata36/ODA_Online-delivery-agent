@@ -1,5 +1,6 @@
 import { ArrowUp, Banknote, ChevronDown, Utensils } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { useI18n } from '../i18n/LanguageContext';
 import { EmptyStatePanel, tzs } from './Widgets';
 
 export type EarningsActivity = {
@@ -49,7 +50,7 @@ function Ring({ percent }: { percent: number }) {
 }
 
 export function EarningsDashboard({
-  title = 'Mapato',
+  title,
   totalIncomeTzs,
   deltaText,
   totalCountLabel,
@@ -61,6 +62,7 @@ export function EarningsDashboard({
   onShowMore,
   rightAction,
 }: EarningsDashboardProps) {
+  const { t } = useI18n();
   const [period, setPeriod] = useState<'week' | 'month'>('week');
   const maxVal = Math.max(1000, ...series.map(s => s.value));
   const peakIdx = series.reduce((best, item, idx) => (item.value > (series[best]?.value ?? -1) ? idx : best), 0);
@@ -74,14 +76,14 @@ export function EarningsDashboard({
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-display text-xl font-extrabold text-text">{title}</h2>
+        <h2 className="font-display text-xl font-extrabold text-text">{title ?? t('earnings.title')}</h2>
         {rightAction}
       </div>
 
       {/* Top Asymmetric Grid */}
       <div className="grid grid-cols-2 gap-3">
         <div className="row-span-2 flex flex-col justify-between rounded-2xl border border-border bg-gradient-to-br from-surface via-surface to-tint p-4 shadow-card">
-          <p className="text-xs font-semibold text-text-muted">Mapato Yote</p>
+          <p className="text-xs font-semibold text-text-muted">{t('earnings.totalIncome')}</p>
           <div className="mt-4 space-y-1.5">
             <p className="font-display text-xl font-extrabold tracking-tight text-text sm:text-2xl">
               {tzs(totalIncomeTzs)}
@@ -110,16 +112,16 @@ export function EarningsDashboard({
       {/* Middle Card: Trend Bar Chart */}
       <section className="space-y-4 rounded-2xl border border-border bg-surface p-4 shadow-card sm:p-5">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="font-display text-base font-extrabold text-text">Mwenendo wa Mapato</h3>
+          <h3 className="font-display text-base font-extrabold text-text">{t('earnings.trendTitle')}</h3>
           <div className="relative">
             <select
-              aria-label="Kipindi cha mapato"
+              aria-label={t('earnings.periodAria')}
               value={period}
               onChange={e => setPeriod(e.target.value as 'week' | 'month')}
               className="min-h-8 appearance-none rounded-xl border border-border bg-surface py-1 pl-3 pr-7 text-xs font-semibold text-text-secondary"
             >
-              <option value="week">Wiki hii</option>
-              <option value="month">Mwezi huu</option>
+              <option value="week">{t('common.thisWeek')}</option>
+              <option value="month">{t('common.thisMonth')}</option>
             </select>
             <ChevronDown size={13} className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-text-muted" aria-hidden="true" />
           </div>
@@ -127,8 +129,8 @@ export function EarningsDashboard({
 
         {!series.length || series.every(bar => bar.value <= 0) ? (
           <EmptyStatePanel
-            title="Hakuna data bado"
-            description="Mapato yakipokelewa katika kipindi hiki, mwenendo wa siku 7 utaonekana hapa."
+            title={t('common.noDataYet')}
+            description={t('earnings.emptyChart')}
             className="min-h-44"
           />
         ) : (
@@ -168,10 +170,10 @@ export function EarningsDashboard({
       {/* Bottom List: Recent Activity */}
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="font-display text-base font-extrabold text-text">Shughuli za Hivi Karibuni</h3>
+          <h3 className="font-display text-base font-extrabold text-text">{t('earnings.recentActivity')}</h3>
           {onShowMore && (
             <button type="button" onClick={onShowMore} className="text-xs font-bold text-brand-accent hover:underline">
-              Tazama zote
+              {t('common.viewAll')}
             </button>
           )}
         </div>
@@ -179,9 +181,9 @@ export function EarningsDashboard({
         {activities.length === 0 ? (
           <EmptyStatePanel
             compact
-            title="Hakuna data bado"
-            description="Shughuli za malipo na oda zilizokamilika zitaorodheshwa hapa."
-            actionLabel={onShowMore ? 'Tazama zote' : undefined}
+            title={t('common.noDataYet')}
+            description={t('earnings.emptyActivity')}
+            actionLabel={onShowMore ? t('common.viewAll') : undefined}
             onAction={onShowMore}
           />
         ) : (

@@ -1,6 +1,7 @@
 import { ArrowRight, BarChart3, Bell, ClipboardList, ShoppingBag, TrendingUp, Users, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyStatePanel, StatusPill } from '../components/Widgets';
+import { useI18n } from '../i18n/LanguageContext';
 import type { UserRole } from '../lib/api';
 import { useOverview, type OverviewSeriesPoint } from '../lib/overview';
 
@@ -15,11 +16,12 @@ function MiniAreaChart({
   actionLabel?: string;
   onAction?: () => void;
 }) {
+  const { t } = useI18n();
   if (data.length === 0 || data.every(d => d.value <= 0)) {
     return (
       <EmptyStatePanel
-        title="Hakuna data bado"
-        description={`Hakuna rekodi za ${unit} katika kipindi hiki bado. Data mpya itaonekana hapa moja kwa moja.`}
+        title={t('common.noDataYet')}
+        description={t('ov.emptyChartDesc', { unit })}
         actionLabel={actionLabel}
         onAction={onAction}
         icon={<BarChart3 size={20} aria-hidden="true" />}
@@ -113,8 +115,9 @@ export function OverviewDashboard({
   role: UserRole;
   onNavigate: (tab: string) => void;
 }) {
-  const { data, loading, error } = useOverview(role);
-  const [range, setRange] = useState('Wiki hii');
+  const { lang, t } = useI18n();
+  const { data, loading, error } = useOverview(role, lang);
+  const [range, setRange] = useState('week');
 
   const accentBadge = (accent: 'teal' | 'green' | 'orange' | 'gold') =>
     accent === 'orange' ? 'bg-brand-accent/10 text-brand-accent'
@@ -128,8 +131,8 @@ export function OverviewDashboard({
         : tone === 'green' ? 'bg-success/15 text-brand-green'
           : 'bg-tint text-brand-primary';
 
-  if (loading) return <p className="py-10 text-center text-sm font-semibold text-text-muted">Inapakia...</p>;
-  if (error || !data) return <p role="alert" className="rounded-2xl border border-border bg-surface p-5 text-sm font-semibold text-brand-accent">{error ?? 'Imeshindwa kupakia data'}</p>;
+  if (loading) return <p className="py-10 text-center text-sm font-semibold text-text-muted">{t('common.loading')}</p>;
+  if (error || !data) return <p role="alert" className="rounded-2xl border border-border bg-surface p-5 text-sm font-semibold text-brand-accent">{error ?? t('common.loadError')}</p>;
 
   return (
     <div className="space-y-5">
@@ -167,16 +170,16 @@ export function OverviewDashboard({
         {/* Recent orders / activities cards */}
         <div className="space-y-2.5">
           <div className="flex items-center justify-between px-1">
-            <h2 className="text-sm font-bold text-text">Shughuli za Hivi Karibuni</h2>
+            <h2 className="text-sm font-bold text-text">{t('ov.recentActivities')}</h2>
             <button type="button" onClick={() => onNavigate(data.ordersTargetTab)} className="min-h-11 text-xs font-bold text-brand-primary">
-              Tazama zote →
+              {t('common.viewAllArrow')}
             </button>
           </div>
           {data.activities.length === 0 && (
             <EmptyStatePanel
               compact
-              title="Hakuna data bado"
-              description="Shughuli mpya zitaonekana hapa mara tu zitakapotokea."
+              title={t('common.noDataYet')}
+              description={t('ov.noActivities')}
               actionLabel={data.featuredCta}
               onAction={() => onNavigate(data.featuredTargetTab)}
             />
@@ -226,14 +229,14 @@ export function OverviewDashboard({
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-bold text-text">{data.chartTitle}</h2>
               <select
-                aria-label="Chuja muda wa grafu"
+                aria-label={t('ov.filterRangeAria')}
                 value={range}
                 onChange={e => setRange(e.target.value)}
                 className="min-h-9 rounded-full border border-border bg-app-bg px-3 text-xs font-bold text-text"
               >
-                <option value="Wiki hii">Wiki hii</option>
-                <option value="Mwezi huu">Mwezi huu</option>
-                <option value="Leo">Leo</option>
+                <option value="week">{t('common.thisWeek')}</option>
+                <option value="month">{t('common.thisMonth')}</option>
+                <option value="today">{t('common.today')}</option>
               </select>
             </div>
             <MiniAreaChart
@@ -245,13 +248,13 @@ export function OverviewDashboard({
           </div>
 
           <div data-testid="activity-feed" className="flex flex-col rounded-2xl border border-border bg-surface p-5 shadow-card">
-            <h2 className="mb-3 text-base font-bold text-text">Shughuli za Hivi Karibuni</h2>
+            <h2 className="mb-3 text-base font-bold text-text">{t('ov.recentActivities')}</h2>
             {data.activities.length === 0 ? (
               <EmptyStatePanel
                 compact
-                title="Hakuna data bado"
-                description="Hakuna matukio ya hivi karibuni bado."
-                actionLabel="Tazama oda"
+                title={t('common.noDataYet')}
+                description={t('ov.noActivities')}
+                actionLabel={t('ov.viewOrders')}
                 onAction={() => onNavigate(data.ordersTargetTab)}
                 className="flex-1"
               />
@@ -275,7 +278,7 @@ export function OverviewDashboard({
               onClick={() => onNavigate(data.ordersTargetTab)}
               className="mt-3 inline-flex min-h-9 w-fit items-center text-xs font-bold text-brand-primary hover:underline"
             >
-              Tazama zote →
+              {t('common.viewAllArrow')}
             </button>
           </div>
 
@@ -284,8 +287,8 @@ export function OverviewDashboard({
             {data.leaders.length === 0 ? (
               <EmptyStatePanel
                 compact
-                title="Hakuna data bado"
-                description="Orodha itaonekana pindi shughuli zikianza."
+                title={t('common.noDataYet')}
+                description={t('ov.noLeaders')}
                 actionLabel={data.featuredCta}
                 onAction={() => onNavigate(data.featuredTargetTab)}
                 className="flex-1"
@@ -310,7 +313,7 @@ export function OverviewDashboard({
               onClick={() => onNavigate(data.ordersTargetTab)}
               className="mt-3 min-h-10 w-full rounded-full border border-border bg-tint text-xs font-bold text-brand-primary hover:bg-brand-primary hover:text-surface"
             >
-              Tazama Wote
+              {t('common.viewAllPeople')}
             </button>
           </div>
         </div>
@@ -322,8 +325,8 @@ export function OverviewDashboard({
             {data.orders.length === 0 ? (
               <EmptyStatePanel
                 compact
-                title="Hakuna data bado"
-                description="Oda zinazoendelea zitaonekana hapa."
+                title={t('common.noDataYet')}
+                description={t('ov.noActiveOrders')}
                 actionLabel={data.ordersLinkLabel.replace(' →', '')}
                 onAction={() => onNavigate(data.ordersTargetTab)}
                 className="flex-1"
@@ -362,8 +365,8 @@ export function OverviewDashboard({
             {data.progress.length === 0 ? (
               <EmptyStatePanel
                 compact
-                title="Hakuna data bado"
-                description="Viashiria vitakokotolewa pindi takwimu zikipatikana."
+                title={t('common.noDataYet')}
+                description={t('ov.noProgress')}
                 actionLabel={data.featuredCta}
                 onAction={() => onNavigate(data.featuredTargetTab)}
                 className="flex-1"

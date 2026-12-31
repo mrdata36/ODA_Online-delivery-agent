@@ -1,5 +1,6 @@
 import { ArrowLeft, Bell, Eye, EyeOff, Headphones } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
+import { LanguageSwitcher, useI18n } from '../i18n/LanguageContext';
 import { api } from '../lib/api';
 import { resolveMediaUrl } from '../lib/image';
 import { PayoutPinModal } from './PayoutPinModal';
@@ -16,7 +17,7 @@ export type WalletQuickAction = {
 export function AgentWalletHeader({
   userName,
   avatarUrl,
-  balanceLabel = 'Salio Lako (AVAILABLE)',
+  balanceLabel,
   availableTzs,
   pendingTzs,
   codeBadge,
@@ -38,6 +39,7 @@ export function AgentWalletHeader({
   onSupport?: () => void;
   onBell?: () => void;
 }) {
+  const { t } = useI18n();
   const [hidden, setHidden] = useState(true);
   const [unlockOpen, setUnlockOpen] = useState(false);
 
@@ -79,7 +81,7 @@ export function AgentWalletHeader({
               <button
                 type="button"
                 onClick={onBack}
-                aria-label="Rudi"
+                aria-label={t('common.back')}
                 className="grid size-11 shrink-0 place-items-center rounded-full bg-surface/15 text-surface backdrop-blur-sm"
               >
                 <ArrowLeft size={17} aria-hidden="true" />
@@ -93,17 +95,18 @@ export function AgentWalletHeader({
               </span>
             )}
             <div className="min-w-0">
-              <p className="truncate text-[11px] font-medium text-surface/80">Karibu tena,</p>
+              <p className="truncate text-[11px] font-medium text-surface/80">{t('common.welcomeBack')}</p>
               <p className="truncate font-display text-sm font-extrabold text-surface">{firstName}</p>
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
+            <LanguageSwitcher variant="dark" className="md:hidden" />
             {onSupport && (
               <button
                 type="button"
                 onClick={onSupport}
-                aria-label="Msaada"
+                aria-label={t('common.support')}
                 className="grid size-11 place-items-center rounded-full bg-surface text-brand-primary shadow-card"
               >
                 <Headphones size={16} aria-hidden="true" />
@@ -113,7 +116,7 @@ export function AgentWalletHeader({
               <button
                 type="button"
                 onClick={onBell}
-                aria-label="Taarifa na Matangazo"
+                aria-label={t('common.notifications')}
                 className="relative grid size-11 place-items-center rounded-full bg-surface text-brand-primary shadow-card"
               >
                 <Bell size={16} aria-hidden="true" />
@@ -129,7 +132,7 @@ export function AgentWalletHeader({
 
         {/* Balance Block */}
         <div className="space-y-2 text-center">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-surface/80">{balanceLabel}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-surface/80">{balanceLabel ?? t('wallet.balanceLabel')}</p>
           <div className="flex items-center justify-center gap-2.5">
             <p className="font-display text-3xl font-extrabold tracking-tight text-surface">
               {hidden ? 'TZS ••••••' : tzs(availableTzs)}
@@ -137,7 +140,7 @@ export function AgentWalletHeader({
             <button
               type="button"
               onClick={() => (hidden ? setUnlockOpen(true) : setHidden(true))}
-              aria-label={hidden ? 'Onyesha salio' : 'Ficha salio'}
+              aria-label={t(hidden ? 'wallet.showBalance' : 'wallet.hideBalance')}
               className="grid size-11 place-items-center rounded-full bg-surface/15 text-surface hover:bg-surface/25"
             >
               {hidden ? <Eye size={17} aria-hidden="true" /> : <EyeOff size={17} aria-hidden="true" />}

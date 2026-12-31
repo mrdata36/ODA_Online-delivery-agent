@@ -1,5 +1,6 @@
 import { ArrowRight, Bike, CheckCircle2, ChefHat, Clock3, MapPin, ShieldCheck, Star, Store, TrendingUp, Users, Wallet } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { LanguageSwitcher, useI18n } from '../i18n/LanguageContext';
 import { api, type LandingStats } from '../lib/api';
 import { resolveMediaUrl } from '../lib/image';
 
@@ -16,6 +17,7 @@ const EMPTY_STATS: LandingStats = {
 };
 
 export default function LandingPage({ onGoLogin }: { onGoLogin: () => void }) {
+  const { lang, t } = useI18n();
   const [stats, setStats] = useState<LandingStats>(EMPTY_STATS);
 
   useEffect(() => {
@@ -31,11 +33,19 @@ export default function LandingPage({ onGoLogin }: { onGoLogin: () => void }) {
   };
 
   const statCounters = [
-    { id: 'restaurants', label: 'Migahawa', value: stats.restaurantsCount.toLocaleString('en-TZ') },
-    { id: 'weekly-orders', label: 'Oda kwa Wiki', value: stats.weeklyOrdersCount.toLocaleString('en-TZ') },
-    { id: 'monitoring', label: 'Ufuatiliaji', value: '24/7' },
-    { id: 'zones', label: 'Maeneo', value: stats.zonesCount.toLocaleString('en-TZ') },
+    { id: 'restaurants', label: t('landing.statRestaurants'), value: stats.restaurantsCount.toLocaleString('en-TZ') },
+    { id: 'weekly-orders', label: t('landing.statWeeklyOrders'), value: stats.weeklyOrdersCount.toLocaleString('en-TZ') },
+    { id: 'monitoring', label: t('landing.statMonitoring'), value: '24/7' },
+    { id: 'zones', label: t('landing.statZones'), value: stats.zonesCount.toLocaleString('en-TZ') },
   ];
+
+  const roleLabelOf = (role: string, fallback: string) => {
+    if (lang === 'sw') return fallback;
+    if (role === 'VENDOR') return 'Vendor';
+    if (role === 'DELIVERY_AGENT') return 'Delivery Agent';
+    if (role === 'REFERRAL_AGENT') return 'Referral Agent';
+    return fallback;
+  };
 
   return (
     <div id="nyumbani" className="min-h-screen bg-app-bg text-text">
@@ -46,20 +56,23 @@ export default function LandingPage({ onGoLogin }: { onGoLogin: () => void }) {
             <img src="/logo.png" alt="ODA" decoding="async" className="aspect-square h-10 w-10 object-contain" />
           </button>
 
-          <nav className="hidden items-center gap-6 text-sm font-semibold text-text-secondary md:flex" aria-label="Menyu ya ukurasa">
-            <button type="button" onClick={() => scrollTo('nyumbani')} className="min-h-10 rounded-lg px-2 hover:text-brand-primary">Nyumbani</button>
-            <button type="button" onClick={() => scrollTo('vipengele')} className="min-h-10 rounded-lg px-2 hover:text-brand-primary">Vipengele</button>
-            <button type="button" onClick={() => scrollTo('wafanyabiashara')} className="min-h-10 rounded-lg px-2 hover:text-brand-primary">Kwa Wafanyabiashara</button>
-            <button type="button" onClick={() => scrollTo('mawakala')} className="min-h-10 rounded-lg px-2 hover:text-brand-primary">Mawakala</button>
+          <nav className="hidden items-center gap-6 text-sm font-semibold text-text-secondary md:flex" aria-label={t('landing.navAria')}>
+            <button type="button" onClick={() => scrollTo('nyumbani')} className="min-h-10 rounded-lg px-2 hover:text-brand-primary">{t('landing.navHome')}</button>
+            <button type="button" onClick={() => scrollTo('vipengele')} className="min-h-10 rounded-lg px-2 hover:text-brand-primary">{t('landing.navFeatures')}</button>
+            <button type="button" onClick={() => scrollTo('wafanyabiashara')} className="min-h-10 rounded-lg px-2 hover:text-brand-primary">{t('landing.navVendors')}</button>
+            <button type="button" onClick={() => scrollTo('mawakala')} className="min-h-10 rounded-lg px-2 hover:text-brand-primary">{t('landing.navAgents')}</button>
           </nav>
 
-          <button
-            type="button"
-            onClick={onGoLogin}
-            className="inline-flex min-h-11 items-center justify-center rounded-full bg-brand-primary px-5 text-sm font-bold text-surface transition-colors hover:bg-brand-green"
-          >
-            Ingia
-          </button>
+          <div className="flex items-center gap-2.5">
+            <LanguageSwitcher variant="light" />
+            <button
+              type="button"
+              onClick={onGoLogin}
+              className="inline-flex min-h-11 items-center justify-center rounded-full bg-brand-primary px-5 text-sm font-bold text-surface transition-colors hover:bg-brand-green"
+            >
+              {t('landing.signIn')}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -68,15 +81,15 @@ export default function LandingPage({ onGoLogin }: { onGoLogin: () => void }) {
         <div className="space-y-6 lg:col-span-7">
           <span className="inline-flex items-center gap-2 rounded-full border border-border bg-tint px-3.5 py-1.5 text-xs font-extrabold uppercase tracking-wider text-brand-primary">
             <span className="size-2 rounded-full bg-brand-accent" aria-hidden="true" />
-            MTANDAO WA CHAKULA • ARUSHA
+            {t('landing.badge')}
           </span>
 
           <h1 className="font-display text-4xl font-extrabold leading-[1.1] tracking-tight text-text sm:text-5xl">
-            Jenga na Dhibiti Mtandao wa Chakula wa ODA
+            {t('landing.heroTitle')}
           </h1>
 
           <p className="max-w-xl text-base leading-relaxed text-text-muted sm:text-lg">
-            Jukwaa moja la kusimamia migahawa, wasafirishaji, oda za moja kwa moja, na mawakala wa rufaa vyuoni na mtaani Arusha.
+            {t('landing.heroSub')}
           </p>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -85,7 +98,7 @@ export default function LandingPage({ onGoLogin }: { onGoLogin: () => void }) {
               onClick={onGoLogin}
               className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-brand-primary px-6 text-sm font-bold text-surface shadow-card transition-colors hover:bg-brand-green"
             >
-              Ingia kwenye Dashboard <ArrowRight size={17} aria-hidden="true" />
+              {t('landing.ctaDashboard')} <ArrowRight size={17} aria-hidden="true" />
             </button>
             <a
               href={partnerHref}
@@ -93,7 +106,7 @@ export default function LandingPage({ onGoLogin }: { onGoLogin: () => void }) {
               rel="noopener noreferrer"
               className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-brand-primary bg-surface px-6 text-sm font-bold text-brand-primary transition-colors hover:bg-tint"
             >
-              Jiunge kama Mshirika
+              {t('landing.ctaPartner')}
             </a>
           </div>
 
@@ -115,7 +128,7 @@ export default function LandingPage({ onGoLogin }: { onGoLogin: () => void }) {
               <span className="grid size-7 place-items-center rounded-full bg-tint text-brand-primary">
                 <Store size={15} aria-hidden="true" />
               </span>
-              <span className="text-xs font-bold text-text">Mgahawa • Wazi</span>
+              <span className="text-xs font-bold text-text">{t('landing.mockVendorOpen')}</span>
               <span className="size-2 rounded-full bg-success" aria-hidden="true" />
             </div>
 
@@ -126,15 +139,15 @@ export default function LandingPage({ onGoLogin }: { onGoLogin: () => void }) {
                   <h2 className="font-display text-lg font-bold text-text">Wali na Kuku + Chips</h2>
                   <p className="text-xs text-text-muted">Arusha Technical College • Lango kuu</p>
                 </div>
-                <span className="rounded-full bg-brand-gold/25 px-2.5 py-1 text-[11px] font-bold text-text">Njiani</span>
+                <span className="rounded-full bg-brand-gold/25 px-2.5 py-1 text-[11px] font-bold text-text">{t('landing.mockInTransit')}</span>
               </div>
 
               <div className="mt-5 space-y-3 border-t border-border pt-4">
                 {[
-                  { label: 'Oda imekubaliwa', icon: CheckCircle2, done: true },
-                  { label: 'Chakula kinaandaliwa', icon: ChefHat, done: true },
-                  { label: 'Pickup Code imethibitishwa', icon: Bike, done: true },
-                  { label: 'Inaelekea kwa mteja', icon: Clock3, done: false },
+                  { label: t('landing.mockStep1'), icon: CheckCircle2, done: true },
+                  { label: t('landing.mockStep2'), icon: ChefHat, done: true },
+                  { label: t('landing.mockStep3'), icon: Bike, done: true },
+                  { label: t('landing.mockStep4'), icon: Clock3, done: false },
                 ].map(({ label, icon: Icon, done }) => (
                   <div key={label} className="flex items-center gap-3 text-xs font-semibold">
                     <span className={`grid size-6 shrink-0 place-items-center rounded-full ${done ? 'bg-brand-primary text-surface' : 'bg-tint text-brand-primary'}`}>
@@ -148,8 +161,8 @@ export default function LandingPage({ onGoLogin }: { onGoLogin: () => void }) {
 
             <div className="flex w-60 items-center justify-between gap-3 rounded-2xl border border-border bg-brand-primary p-4 text-surface shadow-card">
               <div>
-                <p className="text-[11px] font-medium text-surface/80">Kamisheni ya Rufaa</p>
-                <p className="mt-0.5 font-display text-lg font-extrabold">5% • Siku 7</p>
+                <p className="text-[11px] font-medium text-surface/80">{t('landing.mockCommissionTitle')}</p>
+                <p className="mt-0.5 font-display text-lg font-extrabold">{t('landing.mockCommissionValue')}</p>
               </div>
               <span className="grid size-10 place-items-center rounded-xl bg-surface text-brand-primary">
                 <TrendingUp size={18} aria-hidden="true" />
@@ -163,13 +176,13 @@ export default function LandingPage({ onGoLogin }: { onGoLogin: () => void }) {
       <section className="border-t border-border bg-app-bg py-14">
         <div className="mx-auto max-w-6xl space-y-6 px-5">
           <div className="max-w-xl">
-            <h2 className="font-display text-2xl font-extrabold text-text sm:text-3xl">Wanaofanya Vizuri Wiki Hii</h2>
-            <p className="mt-1.5 text-sm text-text-muted">Migahawa, wasafirishaji, na mawakala wanaoongoza kwenye mtandao wa ODA.</p>
+            <h2 className="font-display text-2xl font-extrabold text-text sm:text-3xl">{t('landing.topTitle')}</h2>
+            <p className="mt-1.5 text-sm text-text-muted">{t('landing.topSub')}</p>
           </div>
 
           {stats.topPerformers.length === 0 ? (
             <div className="rounded-2xl border border-border bg-surface p-6 text-center text-sm text-text-muted shadow-card">
-              Takwimu za wiki hii zitaonekana hapa kadri oda zinavyokamilika.
+              {t('landing.topEmpty')}
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -186,7 +199,7 @@ export default function LandingPage({ onGoLogin }: { onGoLogin: () => void }) {
                     )}
                     <h3 className="mt-3.5 max-w-full truncate text-base font-extrabold text-text">{item.name}</h3>
                     <span className="mt-1 inline-block rounded-full bg-tint px-3 py-0.5 text-[11px] font-bold text-brand-primary">
-                      {item.roleLabel}
+                      {roleLabelOf(item.role, item.roleLabel)}
                     </span>
                     <p className="mt-2.5 inline-flex items-center gap-1 text-xs text-text-muted">
                       <MapPin size={13} className="shrink-0 text-brand-accent" aria-hidden="true" />
@@ -213,14 +226,14 @@ export default function LandingPage({ onGoLogin }: { onGoLogin: () => void }) {
       <section id="vipengele" className="border-t border-border bg-surface py-16">
         <div className="mx-auto max-w-6xl space-y-8 px-5">
           <div className="max-w-xl">
-            <h2 className="font-display text-2xl font-extrabold text-text sm:text-3xl">Vipengele Muhimu</h2>
-            <p className="mt-2 text-sm text-text-muted">Uendeshaji rahisi, salama na wa uwazi kwa kila mshirika wa ODA.</p>
+            <h2 className="font-display text-2xl font-extrabold text-text sm:text-3xl">{t('landing.featuresTitle')}</h2>
+            <p className="mt-2 text-sm text-text-muted">{t('landing.featuresSub')}</p>
           </div>
           <div className="grid gap-5 md:grid-cols-3">
             {[
-              { icon: ShieldCheck, title: 'Ulinzi wa Namba za Simu', body: 'Mfumo unatumia Pickup & Delivery Codes za tarakimu 4 na kuzuia uvujishaji wa namba za simu.' },
-              { icon: Clock3, title: 'Ufuatiliaji wa Moja kwa Moja', body: 'Admin na wahusika wanaona oda zilizochelewa (>5 dk) na hali halisi ya kila safari.' },
-              { icon: Wallet, title: 'Uhasibu wa Uwazi', body: 'Mgawanyo wa mapato, kamisheni za PENDING/AVAILABLE, na historia ya malipo vinahifadhiwa kiotomatiki.' },
+              { icon: ShieldCheck, title: t('landing.feat1Title'), body: t('landing.feat1Body') },
+              { icon: Clock3, title: t('landing.feat2Title'), body: t('landing.feat2Body') },
+              { icon: Wallet, title: t('landing.feat3Title'), body: t('landing.feat3Body') },
             ].map(({ icon: Icon, title, body }) => (
               <div key={title} className="flex h-full flex-col rounded-2xl border border-border bg-app-bg p-6 shadow-card">
                 <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-tint text-brand-primary">
@@ -238,14 +251,14 @@ export default function LandingPage({ onGoLogin }: { onGoLogin: () => void }) {
       <section id="wafanyabiashara" className="py-16">
         <div className="mx-auto max-w-6xl space-y-8 px-5">
           <div className="max-w-xl">
-            <h2 className="font-display text-2xl font-extrabold text-text sm:text-3xl">Kwa Wafanyabiashara</h2>
-            <p className="mt-2 text-sm text-text-muted">Mama Lishe na migahawa wanasimamia oda na menyu kutoka simu au kompyuta.</p>
+            <h2 className="font-display text-2xl font-extrabold text-text sm:text-3xl">{t('landing.vendorsTitle')}</h2>
+            <p className="mt-2 text-sm text-text-muted">{t('landing.vendorsSub')}</p>
           </div>
           <div className="grid gap-5 md:grid-cols-3">
             {[
-              { icon: Store, title: 'Dhibiti Hali ya Duka', body: 'Washa au funga mgahawa wako kwa mguso mmoja na sasisha upatikanaji wa kila chakula.' },
-              { icon: ChefHat, title: 'Kengele ya Oda Mpya', body: 'Pokea arifa ya haraka kwa oda mpya, weka muda wa maandalizi, na thibitisha Pickup Code.' },
-              { icon: TrendingUp, title: 'Ripoti za Mauzo', body: 'Angalia vyakula vinavyouzika zaidi, wateja wa kurudia, na hamisha ripoti kama CSV.' },
+              { icon: Store, title: t('landing.vend1Title'), body: t('landing.vend1Body') },
+              { icon: ChefHat, title: t('landing.vend2Title'), body: t('landing.vend2Body') },
+              { icon: TrendingUp, title: t('landing.vend3Title'), body: t('landing.vend3Body') },
             ].map(({ icon: Icon, title, body }) => (
               <div key={title} className="flex h-full flex-col rounded-2xl border border-border bg-surface p-6 shadow-card">
                 <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-accent/10 text-brand-accent">
@@ -263,14 +276,14 @@ export default function LandingPage({ onGoLogin }: { onGoLogin: () => void }) {
       <section id="mawakala" className="border-t border-border bg-surface py-16">
         <div className="mx-auto max-w-6xl space-y-8 px-5">
           <div className="max-w-xl">
-            <h2 className="font-display text-2xl font-extrabold text-text sm:text-3xl">Mawakala wa Rufaa &amp; Usafirishaji</h2>
-            <p className="mt-2 text-sm text-text-muted">Zana za kisasa kwa wasafirishaji na mawakala wanaokuza mtandao wa ODA.</p>
+            <h2 className="font-display text-2xl font-extrabold text-text sm:text-3xl">{t('landing.agentsTitle')}</h2>
+            <p className="mt-2 text-sm text-text-muted">{t('landing.agentsSub')}</p>
           </div>
           <div className="grid gap-5 md:grid-cols-3">
             {[
-              { icon: Users, title: '5% Oda ya Kwanza', body: 'Alika wateja kwa kiungo chako au QR Code na upate kamisheni oda ya kwanza ikifika DELIVERED.' },
-              { icon: Bike, title: 'Safari za Uhakika', body: 'Washa upatikanaji wako, kubali oda za karibu, na kamilisha kwa Delivery Code.' },
-              { icon: CheckCircle2, title: 'Payout Salama', body: 'Fuatilia salio la PENDING (siku 7) na AVAILABLE na uombe malipo moja kwa moja.' },
+              { icon: Users, title: t('landing.ag1Title'), body: t('landing.ag1Body') },
+              { icon: Bike, title: t('landing.ag2Title'), body: t('landing.ag2Body') },
+              { icon: CheckCircle2, title: t('landing.ag3Title'), body: t('landing.ag3Body') },
             ].map(({ icon: Icon, title, body }) => (
               <div key={title} className="flex h-full flex-col rounded-2xl border border-border bg-app-bg p-6 shadow-card">
                 <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-success/15 text-brand-green">
@@ -291,46 +304,46 @@ export default function LandingPage({ onGoLogin }: { onGoLogin: () => void }) {
             <div className="space-y-3">
               <img src="/logo.png" alt="ODA" loading="lazy" decoding="async" className="aspect-square h-9 w-9 object-contain" />
               <p className="max-w-xs text-xs leading-relaxed text-text-muted">
-                Jukwaa la chakula linalounganisha migahawa, wasafirishaji, na mawakala wa rufaa vyuoni na mtaani Arusha, Tanzania.
+                {t('landing.footerAbout')}
               </p>
             </div>
 
             <div className="space-y-3">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-text">Viungo vya Haraka</h3>
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-text">{t('landing.footerLinks')}</h3>
               <ul className="space-y-2 text-xs font-semibold text-text-muted">
-                <li><button type="button" onClick={() => scrollTo('nyumbani')} className="hover:text-brand-primary">Nyumbani</button></li>
-                <li><button type="button" onClick={() => scrollTo('vipengele')} className="hover:text-brand-primary">Vipengele Muhimu</button></li>
-                <li><button type="button" onClick={() => scrollTo('wafanyabiashara')} className="hover:text-brand-primary">Kwa Wafanyabiashara</button></li>
-                <li><button type="button" onClick={() => scrollTo('mawakala')} className="hover:text-brand-primary">Mawakala</button></li>
+                <li><button type="button" onClick={() => scrollTo('nyumbani')} className="hover:text-brand-primary">{t('landing.navHome')}</button></li>
+                <li><button type="button" onClick={() => scrollTo('vipengele')} className="hover:text-brand-primary">{t('landing.featuresTitle')}</button></li>
+                <li><button type="button" onClick={() => scrollTo('wafanyabiashara')} className="hover:text-brand-primary">{t('landing.navVendors')}</button></li>
+                <li><button type="button" onClick={() => scrollTo('mawakala')} className="hover:text-brand-primary">{t('landing.navAgents')}</button></li>
               </ul>
             </div>
 
             <div className="space-y-3">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-text">Wasiliana Nasi</h3>
-              <p className="text-xs text-text-muted">Arusha, Tanzania · Huduma 24/7</p>
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-text">{t('landing.footerContact')}</h3>
+              <p className="text-xs text-text-muted">{t('landing.footerLocation')} · 24/7</p>
               <div className="flex flex-wrap gap-2 pt-1">
                 <a
                   href={partnerHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-9 items-center rounded-full border border-brand-primary px-4 text-xs font-bold text-brand-primary hover:bg-tint"
+                  className="inline-flex min-h-11 items-center rounded-full border border-brand-primary px-4 text-xs font-bold text-brand-primary hover:bg-tint"
                 >
-                  Jiunge kupitia WhatsApp
+                  {t('landing.footerPartnerWa')}
                 </a>
                 <button
                   type="button"
                   onClick={onGoLogin}
-                  className="inline-flex min-h-9 items-center rounded-full bg-brand-primary px-4 text-xs font-bold text-surface hover:bg-brand-green"
+                  className="inline-flex min-h-11 items-center rounded-full bg-brand-primary px-4 text-xs font-bold text-surface hover:bg-brand-green"
                 >
-                  Ingia
+                  {t('landing.signIn')}
                 </button>
               </div>
             </div>
           </div>
 
           <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-6 text-xs text-text-muted">
-            <p>© {new Date().getFullYear()} ODA. Haki zote zimehifadhiwa.</p>
-            <p>Ulinzi wa namba za simu · Pickup &amp; Delivery Codes</p>
+            <p>© {new Date().getFullYear()} ODA. {t('landing.footerRights')}</p>
+            <p>Pickup &amp; Delivery Codes</p>
           </div>
         </div>
       </footer>

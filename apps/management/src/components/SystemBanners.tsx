@@ -1,7 +1,9 @@
 import { RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '../i18n/LanguageContext';
 
 export function OfflineBanner() {
+  const { t } = useI18n();
   const [online, setOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
   const [justRestored, setJustRestored] = useState(false);
 
@@ -41,12 +43,12 @@ export function OfflineBanner() {
       {online ? (
         <>
           <Wifi size={15} className="shrink-0" aria-hidden="true" />
-          <span>Mtandao umerudi</span>
+          <span>{t('banner.onlineRestored')}</span>
         </>
       ) : (
         <>
           <WifiOff size={15} className="shrink-0 text-brand-gold" aria-hidden="true" />
-          <span>Hakuna mtandao — kagua muunganisho wako.</span>
+          <span>{t('banner.offline')}</span>
         </>
       )}
     </div>
@@ -57,6 +59,7 @@ const SW_CHECK_INTERVAL_MS = 30 * 60_000;
 const SW_VISIBILITY_THROTTLE_MS = 5 * 60_000;
 
 export function PwaUpdatePrompt() {
+  const { t } = useI18n();
   const [needRefresh, setNeedRefresh] = useState(false);
   const waitingRef = useRef<ServiceWorker | null>(null);
 
@@ -150,8 +153,8 @@ export function PwaUpdatePrompt() {
         </span>
         <div className="min-w-0 flex-1 space-y-2.5">
           <div>
-            <p className="text-sm font-extrabold text-text">Toleo jipya linapatikana</p>
-            <p className="text-xs text-text-muted">Sasisha programu kupata maboresho ya hivi karibuni.</p>
+            <p className="text-sm font-extrabold text-text">{t('pwa.title')}</p>
+            <p className="text-xs text-text-muted">{t('pwa.body')}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <button
@@ -159,14 +162,14 @@ export function PwaUpdatePrompt() {
               onClick={applyUpdate}
               className="inline-flex min-h-11 items-center justify-center rounded-full bg-brand-primary px-4 text-xs font-bold text-surface hover:bg-brand-green"
             >
-              Sasisha sasa
+              {t('pwa.updateNow')}
             </button>
             <button
               type="button"
               onClick={() => setNeedRefresh(false)}
               className="inline-flex min-h-11 items-center justify-center rounded-full border border-border bg-surface px-4 text-xs font-bold text-text hover:bg-tint"
             >
-              Baadaye
+              {t('pwa.later')}
             </button>
           </div>
         </div>

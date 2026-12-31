@@ -1,6 +1,7 @@
 import { ArrowLeft, Delete, Lock } from 'lucide-react';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap';
+import { useI18n } from '../i18n/LanguageContext';
 import { api } from '../lib/api';
 import { resolveMediaUrl } from '../lib/image';
 
@@ -32,6 +33,7 @@ export function PinPadScreen({
   onPinSet,
   onClose,
 }: PinPadScreenProps) {
+  const { t } = useI18n();
   const [hasPin, setHasPin] = useState<boolean>(initialHasPin ?? true);
   const [mode, setMode] = useState<Mode>(() => (initialHasPin === false ? 'setup' : 'unlock'));
   const [digits, setDigits] = useState('');
@@ -76,11 +78,11 @@ export function PinPadScreen({
         onClose();
       } catch (cause) {
         setDigits('');
-        const msg = cause instanceof Error ? cause.message : 'PIN si sahihi. Jaribu tena.';
+        const msg = cause instanceof Error ? cause.message : t('pin.invalid');
         if (msg.toLowerCase().includes('hujaweka')) {
           setHasPin(false);
           setMode('setup');
-          setInfo('Weka PIN yako mpya ya tarakimu 4 kwa usalama.');
+          setInfo(t('pin.setupPrompt'));
         } else {
           setError(msg);
         }
@@ -100,7 +102,7 @@ export function PinPadScreen({
     if (mode === 'setup-confirm') {
       if (pin !== firstPin) {
         setDigits('');
-        setError('PIN hazifanani. Jaribu tena.');
+        setError(t('pin.mismatch'));
         return;
       }
       setBusy(true);
@@ -112,7 +114,7 @@ export function PinPadScreen({
         onClose();
       } catch (cause) {
         setDigits('');
-        setError(cause instanceof Error ? cause.message : 'Imeshindikana kuhifadhi PIN.');
+        setError(cause instanceof Error ? cause.message : t('pin.saveError'));
       } finally {
         setBusy(false);
       }
@@ -129,7 +131,7 @@ export function PinPadScreen({
     if (mode === 'reset-confirm') {
       if (pin !== firstPin) {
         setDigits('');
-        setError('PIN hazifanani. Jaribu tena.');
+        setError(t('pin.mismatch'));
         return;
       }
       setBusy(true);
@@ -141,7 +143,7 @@ export function PinPadScreen({
         onClose();
       } catch (cause) {
         setDigits('');
-        setError(cause instanceof Error ? cause.message : 'OTP au PIN si sahihi.');
+        setError(cause instanceof Error ? cause.message : t('pin.otpOrPinInvalid'));
       } finally {
         setBusy(false);
       }
@@ -173,9 +175,9 @@ export function PinPadScreen({
       setOtp('');
       setDigits('');
       setMode('reset-otp');
-      setInfo(`Namba ya uthibitisho (OTP) ya tarakimu 6 imetumwa kwenye WhatsApp ${res.maskedPhone}.`);
+      setInfo(t('pin.otpSent', { phone: res.maskedPhone }));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Imeshindikana kutuma OTP.');
+      setError(cause instanceof Error ? cause.message : t('pin.otpSendError'));
     } finally {
       setBusy(false);
     }
@@ -184,7 +186,7 @@ export function PinPadScreen({
   function submitOtpStep(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!/^\d{6}$/.test(otp)) {
-      setError('Ingiza OTP ya tarakimu 6.');
+      setError(t('pin.otpInvalid'));
       return;
     }
     setError('');
@@ -194,10 +196,10 @@ export function PinPadScreen({
 
   const isSetup = mode === 'setup' || mode === 'setup-confirm';
   const headingPrefix = mode === 'setup' || mode === 'reset-pin'
-    ? 'Weka '
+    ? t('pin.setPrefix')
     : mode === 'setup-confirm' || mode === 'reset-confirm'
-      ? 'Rudia '
-      : 'Ingiza ';
+      ? t('pin.repeatPrefix')
+      : t('pin.enterPrefix');
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-text/50 p-0 md:p-4" onClick={onClose}>
@@ -214,7 +216,7 @@ export function PinPadScreen({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Rudi"
+            aria-label={t('common.back')}
             className="grid size-11 -ml-2 place-items-center rounded-full text-brand-primary hover:bg-tint"
           >
             <ArrowLeft size={22} aria-hidden="true" />
@@ -225,12 +227,12 @@ export function PinPadScreen({
             <h2 id={titleId} className="font-display text-2xl font-extrabold tracking-tight text-brand-primary">
               {headingPrefix}
               <span className="text-brand-accent">PIN</span>
-              {' Yako'}
+              {t('pin.yourPin')}
             </h2>
             <p className="text-sm text-text-muted">
               {mode === 'reset-otp'
-                ? `Ingiza OTP ya tarakimu 6 iliyotumwa kwa ${maskedPhone}.`
-                : `Kwa usalama wako, ${isSetup ? 'unda' : 'ingiza'} PIN ya ${maskedPhone}.`}
+                ? t('pin.subtitleOtp', { phone: maskedPhone })
+                : t(isSetup ? 'pin.subtitleSetup' : 'pin.subtitleUnlock', { phone: maskedPhone })}
             </p>
           </div>
 
@@ -270,7 +272,7 @@ export function PinPadScreen({
                 setOtp(e.target.value.replace(/\D/g, '').slice(0, 6));
               }}
               placeholder="000000"
-              aria-label="OTP ya tarakimu 6"
+              aria-label={t('pin.otpAria')}
               className="min-h-14 w-full rounded-2xl border-2 border-brand-primary bg-app-bg text-center font-mono text-2xl font-black tracking-[0.45em] text-text focus:outline-none focus:ring-2 focus:ring-brand-primary/25"
             />
             <button
@@ -278,7 +280,7 @@ export function PinPadScreen({
               disabled={otp.length !== 6}
               className="min-h-12 w-full rounded-full bg-brand-primary text-sm font-bold text-surface hover:bg-brand-green disabled:opacity-45"
             >
-              Endelea Kuweka PIN Mpya
+              {t('pin.continueNewPin')}
             </button>
             <button
               type="button"
@@ -286,13 +288,13 @@ export function PinPadScreen({
               onClick={() => void startForgotPin()}
               className="block w-full text-center text-xs font-bold text-brand-primary hover:underline"
             >
-              Tuma tena OTP
+              {t('pin.resendOtp')}
             </button>
           </form>
         ) : (
           <div className="mt-5 space-y-5">
             {/* 4 square digit boxes with dual active cue (gold border + tint fill/ring + pulsing cursor) */}
-            <div className="flex items-center justify-center gap-3" aria-label="PIN tarakimu 4">
+            <div className="flex items-center justify-center gap-3" aria-label={t('pin.digitsAria')}>
               {[0, 1, 2, 3].map(idx => {
                 const filled = idx < digits.length;
                 const active = idx === digits.length;
@@ -320,7 +322,7 @@ export function PinPadScreen({
 
             <p className="flex items-center justify-center gap-1.5 text-center text-xs text-text-muted">
               <Lock size={13} className="shrink-0 text-brand-primary" aria-hidden="true" />
-              <span>ODA haitakuomba kushiriki PIN yako na mtu yeyote.</span>
+              <span>{t('pin.neverShare')}</span>
             </p>
 
             {/* 3x4 Numeric Keypad (no unwired biometric icon) */}
@@ -349,7 +351,7 @@ export function PinPadScreen({
                 type="button"
                 disabled={busy || !digits.length}
                 onClick={backspace}
-                aria-label="Futa tarakimu"
+                aria-label={t('pin.deleteDigit')}
                 className="grid min-h-14 place-items-center rounded-2xl text-brand-primary hover:bg-tint disabled:opacity-40"
               >
                 <Delete size={24} aria-hidden="true" />
@@ -363,7 +365,7 @@ export function PinPadScreen({
                 onClick={() => void startForgotPin()}
                 className="block w-full pt-1 text-center text-sm font-bold text-brand-primary hover:underline"
               >
-                Umesahau PIN?
+                {t('pin.forgot')}
               </button>
             )}
           </div>

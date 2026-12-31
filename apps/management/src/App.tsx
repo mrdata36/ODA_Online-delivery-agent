@@ -7,6 +7,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEven
 import { MobileNotificationBanner, NotificationsDrawer, useNotifications } from './components/NotificationsCenter';
 import { OfflineBanner, PwaUpdatePrompt } from './components/SystemBanners';
 import { useShellMode } from './hooks/useShellMode';
+import { LanguageSwitcher, useI18n } from './i18n/LanguageContext';
 import {
   api, clearToken, consumeReturnTo, consumeSessionExpiredNotice, getToken,
   registerApiAuthHandlers, type User,
@@ -31,6 +32,7 @@ function readRoute() {
 }
 
 export default function App() {
+  const { t } = useI18n();
   const { isStandalone, isDesktop } = useShellMode();
   const [route, setRoute] = useState(readRoute);
   const [user, setUser] = useState<User | null>(null);
@@ -79,7 +81,7 @@ export default function App() {
       onUnauthorized: () => {
         setUser(null);
         setForbiddenAlert('');
-        const notice = consumeSessionExpiredNotice() || 'Kikao chako kimeisha. Tafadhali ingia tena.';
+        const notice = consumeSessionExpiredNotice() || t('login.sessionExpired');
         setSessionExpiredMsg(notice);
         navigate('/login', true);
       },
@@ -89,7 +91,7 @@ export default function App() {
       },
     });
     return () => registerApiAuthHandlers({});
-  }, [navigate]);
+  }, [navigate, t]);
 
   useEffect(() => {
     if (!getToken()) return;
@@ -122,7 +124,7 @@ export default function App() {
       const profile = await api.login(String(form.get('identifier') ?? '').trim(), String(form.get('password') ?? ''));
       if (!allowedRoles.has(profile.role)) {
         clearToken();
-        setLoginError('Akaunti hii haina ruhusa ya Management Portal.');
+        setLoginError(t('login.noPermission'));
         return;
       }
       setSessionExpiredMsg('');
@@ -134,7 +136,7 @@ export default function App() {
       setActiveTab(nextTab);
       navigate(returnTo?.pathname && returnTo.pathname !== '/login' ? returnTo.pathname : '/', true);
     } catch (cause) {
-      setLoginError(cause instanceof Error ? cause.message : 'Imeshindikana kuingia.');
+      setLoginError(cause instanceof Error ? cause.message : t('login.failed'));
     }
   }
 
@@ -146,7 +148,7 @@ export default function App() {
   }
 
   if (!authReady) {
-    return <div className="grid min-h-screen place-items-center bg-app-bg text-sm font-semibold text-text-muted">Inapakia…</div>;
+    return <div className="grid min-h-screen place-items-center bg-app-bg text-sm font-semibold text-text-muted">{t('common.loading')}</div>;
   }
 
   // Unauthenticated routes
@@ -160,15 +162,15 @@ export default function App() {
           <div className="w-full max-w-md space-y-4 rounded-3xl border border-border bg-surface p-7 text-center shadow-card">
             <span className="mx-auto inline-flex rounded-full bg-brand-primary px-3 py-1 text-xs font-extrabold text-brand-gold">404</span>
             <div className="space-y-1.5">
-              <h1 className="font-display text-xl font-extrabold text-text">Ukurasa haupatikani</h1>
-              <p className="text-sm text-text-muted">Kiungo hiki hakipo au kimebadilika. Rudi kwenye ukurasa mkuu wa ODA Management.</p>
+              <h1 className="font-display text-xl font-extrabold text-text">{t('error.notFoundTitle')}</h1>
+              <p className="text-sm text-text-muted">{t('error.notFoundDetail')}</p>
             </div>
             <button
               type="button"
               onClick={() => navigate(user ? '/' : '/login', true)}
               className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-brand-primary px-5 text-sm font-bold text-surface hover:bg-brand-green"
             >
-              {user ? 'Rudi Nyumbani' : 'Nenda kwenye Ingia'}
+              {t(user ? 'common.goHome' : 'common.goLogin')}
             </button>
           </div>
         </div>
@@ -183,7 +185,7 @@ export default function App() {
         <>
           <OfflineBanner />
           <PwaUpdatePrompt />
-          <Suspense fallback={<div className="grid min-h-screen place-items-center bg-app-bg text-sm text-text-muted">Inapakia…</div>}>
+          <Suspense fallback={<div className="grid min-h-screen place-items-center bg-app-bg text-sm text-text-muted">{t('common.loading')}</div>}>
             <LandingPage onGoLogin={() => navigate('/login')} />
           </Suspense>
         </>
@@ -196,14 +198,17 @@ export default function App() {
         <PwaUpdatePrompt />
         <div className="grid min-h-screen place-items-center bg-app-bg px-4 py-8">
         <div className="w-full max-w-sm space-y-5 rounded-3xl border border-border bg-surface p-7 shadow-card">
+          <div className="flex justify-end">
+            <LanguageSwitcher variant="light" />
+          </div>
           <div className="space-y-2 text-center">
             <img src="/logo.png" alt="ODA" decoding="async" className="mx-auto aspect-square h-11 w-11 object-contain" />
-            <h1 className="font-display text-2xl font-extrabold text-text">Ingia kwenye Dashibodi</h1>
-            <p className="text-xs text-text-muted">Admin · Super Admin · Vendor · Delivery · Referral Agent</p>
+            <h1 className="font-display text-2xl font-extrabold text-text">{t('login.title')}</h1>
+            <p className="text-xs text-text-muted">{t('login.subtitle')}</p>
           </div>
           <form onSubmit={handleLogin} className="space-y-3.5">
             <label className="block space-y-1 text-xs font-semibold text-text-secondary">
-              <span>Barua pepe au namba ya simu</span>
+              <span>{t('login.identifierLabel')}</span>
               <input
                 name="identifier"
                 required
@@ -212,7 +217,7 @@ export default function App() {
               />
             </label>
             <label className="block space-y-1 text-xs font-semibold text-text-secondary">
-              <span>Nenosiri</span>
+              <span>{t('login.passwordLabel')}</span>
               <input
                 name="password"
                 type="password"
@@ -234,7 +239,7 @@ export default function App() {
               type="submit"
               className="min-h-12 w-full rounded-full bg-brand-primary text-sm font-bold text-surface transition-colors hover:bg-brand-green"
             >
-              Ingia
+              {t('login.submit')}
             </button>
           </form>
           {!isDesktop && (
@@ -243,7 +248,7 @@ export default function App() {
               onClick={() => navigate('/?landing=1')}
               className="block min-h-11 w-full text-center text-xs font-bold text-brand-primary underline underline-offset-2"
             >
-              Tazama ukurasa wa nyumbani
+              {t('login.viewLanding')}
             </button>
           )}
           <p className="text-center text-[11px] text-text-muted">API: {api.apiUrl}</p>
@@ -290,6 +295,7 @@ function AuthenticatedShell({
   notify: (msg: string) => void;
   logout: () => void;
 }) {
+  const { t } = useI18n();
   const notifs = useNotifications(user);
   const [notifsOpen, setNotifsOpen] = useState(false);
 
@@ -308,42 +314,42 @@ function AuthenticatedShell({
   const navItems: NavItem[] =
     user.role === 'VENDOR'
       ? [
-          { id: 'vendor-overview', label: 'Muhtasari', icon: LayoutDashboard },
-          { id: 'vendor-orders', label: 'Oda', icon: ChefHat },
-          { id: 'vendor-menu', label: 'Menyu', icon: Utensils },
-          { id: 'vendor-reports', label: 'Ripoti', icon: BarChart3 },
-          { id: 'account', label: 'Wasifu', icon: UserCircle },
+          { id: 'vendor-overview', label: t('nav.overview'), icon: LayoutDashboard },
+          { id: 'vendor-orders', label: t('nav.orders'), icon: ChefHat },
+          { id: 'vendor-menu', label: t('nav.menu'), icon: Utensils },
+          { id: 'vendor-reports', label: t('nav.reports'), icon: BarChart3 },
+          { id: 'account', label: t('nav.profile'), icon: UserCircle },
         ]
       : user.role === 'DELIVERY_AGENT'
         ? [
-            { id: 'delivery-overview', label: 'Muhtasari', icon: LayoutDashboard },
-            { id: 'delivery', label: 'Safari', icon: Bike },
-            { id: 'delivery-earnings', label: 'Mapato', icon: Wallet },
-            { id: 'account', label: 'Wasifu', icon: UserCircle },
+            { id: 'delivery-overview', label: t('nav.overview'), icon: LayoutDashboard },
+            { id: 'delivery', label: t('nav.trips'), icon: Bike },
+            { id: 'delivery-earnings', label: t('nav.earnings'), icon: Wallet },
+            { id: 'account', label: t('nav.profile'), icon: UserCircle },
           ]
         : user.role === 'REFERRAL_AGENT'
           ? [
-              { id: 'ref-overview', label: 'Muhtasari', icon: LayoutDashboard },
-              { id: 'ref-link', label: 'Link & QR', icon: Link2 },
-              { id: 'ref-list', label: 'Referrals', icon: Users },
-              { id: 'ref-wallet', label: 'Pochi', icon: Wallet },
-              { id: 'account', label: 'Wasifu', icon: UserCircle },
+              { id: 'ref-overview', label: t('nav.overview'), icon: LayoutDashboard },
+              { id: 'ref-link', label: t('nav.linkQr'), icon: Link2 },
+              { id: 'ref-list', label: t('nav.referrals'), icon: Users },
+              { id: 'ref-wallet', label: t('nav.wallet'), icon: Wallet },
+              { id: 'account', label: t('nav.profile'), icon: UserCircle },
             ]
           : [
-              { id: 'overview', label: 'Muhtasari', icon: LayoutDashboard },
-              { id: 'orders', label: 'Oda', icon: ClipboardList },
-              { id: 'users', label: 'Watumiaji', icon: Users },
-              { id: 'payments', label: 'Malipo', icon: CreditCard },
-              { id: 'referrals', label: 'Kamisheni', icon: Wallet },
-              { id: 'alerts', label: 'Tahadhari', icon: AlertTriangle },
-              { id: 'zones', label: 'Maeneo', icon: MapPin },
-              ...(user.role === 'SUPER_ADMIN' ? [{ id: 'settings', label: 'Mipangilio', icon: Settings }] : []),
-              { id: 'account', label: 'Wasifu', icon: UserCircle },
+              { id: 'overview', label: t('nav.overview'), icon: LayoutDashboard },
+              { id: 'orders', label: t('nav.orders'), icon: ClipboardList },
+              { id: 'users', label: t('nav.users'), icon: Users },
+              { id: 'payments', label: t('nav.payments'), icon: CreditCard },
+              { id: 'referrals', label: t('nav.commissions'), icon: Wallet },
+              { id: 'alerts', label: t('nav.alerts'), icon: AlertTriangle },
+              { id: 'zones', label: t('nav.zones'), icon: MapPin },
+              ...(user.role === 'SUPER_ADMIN' ? [{ id: 'settings', label: t('nav.settings'), icon: Settings }] : []),
+              { id: 'account', label: t('nav.profile'), icon: UserCircle },
             ];
 
   const centerActionTab = user.role === 'VENDOR' ? 'vendor-menu' : user.role === 'DELIVERY_AGENT' ? 'delivery' : user.role === 'REFERRAL_AGENT' ? 'ref-link' : 'orders';
-  const centerActionLabel = user.role === 'VENDOR' ? '+ Menyu' : user.role === 'DELIVERY_AGENT' ? 'Safari' : user.role === 'REFERRAL_AGENT' ? 'Shiriki Link' : 'Oda';
-  const headerSubtitle = user.role === 'VENDOR' ? 'Simamia oda na menyu ya mgahawa wako.' : user.role === 'DELIVERY_AGENT' ? 'Fuatilia safari na mapato yako ya delivery.' : user.role === 'REFERRAL_AGENT' ? 'Fuatilia rufaa, kamisheni, na malipo yako.' : 'Muhtasari wa jukwaa la ODA (data halisi).';
+  const centerActionLabel = user.role === 'VENDOR' ? t('nav.addMenuAction') : user.role === 'DELIVERY_AGENT' ? t('nav.trips') : user.role === 'REFERRAL_AGENT' ? t('nav.shareLinkAction') : t('nav.orders');
+  const headerSubtitle = user.role === 'VENDOR' ? t('sub.vendor') : user.role === 'DELIVERY_AGENT' ? t('sub.delivery') : user.role === 'REFERRAL_AGENT' ? t('sub.referral') : t('sub.admin');
 
   const currentTab = navItems.some(n => n.id === activeTab) ? activeTab : navItems[0]!.id;
   const firstName = user.fullName.split(' ')[0] ?? user.fullName;
@@ -353,7 +359,7 @@ function AuthenticatedShell({
     (user.role === 'DELIVERY_AGENT' && (currentTab === 'delivery-overview' || currentTab === 'delivery-earnings')) ||
     (user.role === 'REFERRAL_AGENT' && currentTab === 'ref-overview');
   const hideMobileBanner = hasWalletHero || currentTab === 'account' || (user.role === 'DELIVERY_AGENT' && currentTab === 'delivery');
-  const mobileTitle = currentTab === 'account' ? 'Wasifu' : currentTab === 'delivery' ? 'Safari' : 'ODA';
+  const mobileTitle = currentTab === 'account' ? t('nav.profile') : currentTab === 'delivery' ? t('nav.trips') : 'ODA';
 
   return (
     <div className="min-h-screen bg-app-bg md:flex">
@@ -367,7 +373,7 @@ function AuthenticatedShell({
             </span>
           </div>
 
-          <nav className="space-y-1" aria-label="Menyu ya pembeni">
+          <nav className="space-y-1" aria-label={t('common.sidebarAria')}>
             {navItems.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
@@ -388,15 +394,15 @@ function AuthenticatedShell({
 
         <div className="space-y-3">
           <div className="rounded-2xl border border-border bg-tint p-3.5">
-            <p className="text-xs font-bold text-brand-primary">Ulinzi wa ODA</p>
-            <p className="mt-1 text-[11px] leading-relaxed text-text-muted">Tumia Pickup &amp; Delivery Codes kulinda namba za simu.</p>
+            <p className="text-xs font-bold text-brand-primary">{t('common.securityTitle')}</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-text-muted">{t('common.securityBody')}</p>
           </div>
           <button
             type="button"
             onClick={logout}
             className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-surface text-xs font-bold text-text-secondary hover:border-error/40 hover:text-error"
           >
-            <LogOut size={15} aria-hidden="true" /> Ondoka
+            <LogOut size={15} aria-hidden="true" /> {t('common.logout')}
           </button>
         </div>
       </aside>
@@ -406,21 +412,22 @@ function AuthenticatedShell({
         {/* Desktop Header Bar */}
         <header className="sticky top-0 z-20 hidden items-center justify-between gap-4 border-b border-border bg-surface px-6 py-3 md:flex">
           <div className="min-w-0">
-            <h1 className="truncate font-display text-lg font-extrabold text-text">Karibu tena, {firstName}!</h1>
+            <h1 className="truncate font-display text-lg font-extrabold text-text">{t('common.welcomeBack')} {firstName}!</h1>
             <p className="truncate text-xs text-text-muted">{headerSubtitle}</p>
           </div>
 
           <div className="flex items-center gap-3">
+            <LanguageSwitcher variant="light" />
             <span className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-border bg-app-bg px-3 text-xs font-bold text-text">
-              <Calendar size={14} className="text-brand-primary" aria-hidden="true" /> Wiki hii
+              <Calendar size={14} className="text-brand-primary" aria-hidden="true" /> {t('common.thisWeek')}
             </span>
 
             <div className="hidden items-center gap-2 rounded-full border border-border bg-app-bg px-3.5 lg:flex">
               <Search size={15} className="text-text-muted" aria-hidden="true" />
               <input
                 type="search"
-                aria-label="Tafuta"
-                placeholder="Tafuta oda, mgahawa..."
+                aria-label={t('common.search')}
+                placeholder={t('common.searchPlaceholder')}
                 className="min-h-11 w-44 bg-transparent text-xs text-text placeholder:text-text-muted focus:outline-none"
               />
             </div>
@@ -428,7 +435,7 @@ function AuthenticatedShell({
             <button
               type="button"
               onClick={() => setNotifsOpen(true)}
-              aria-label="Taarifa na Matangazo"
+              aria-label={t('common.notifications')}
               className="relative grid size-11 place-items-center rounded-full border border-border bg-surface text-text hover:bg-tint"
             >
               <Bell size={18} aria-hidden="true" />
@@ -454,16 +461,17 @@ function AuthenticatedShell({
 
         {/* Mobile Top Bar (< 768px): compact on Wasifu & Delivery Safari, curved hero banner otherwise */}
         {hasWalletHero ? null : hideMobileBanner ? (
-          <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-border bg-surface px-4 py-2.5 md:hidden">
-            <div className="flex min-w-0 items-center gap-2.5">
+          <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-border bg-surface px-3 py-2.5 md:hidden">
+            <div className="flex min-w-0 items-center gap-2">
               <img src="/logo.png" alt="ODA" decoding="async" className="aspect-square h-8 w-8 shrink-0 object-contain" />
               <span className="truncate font-display text-base font-extrabold text-text">{mobileTitle}</span>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
+              <LanguageSwitcher variant="light" />
               <button
                 type="button"
                 onClick={() => setNotifsOpen(true)}
-                aria-label="Taarifa na Matangazo"
+                aria-label={t('common.notifications')}
                 className="relative grid size-11 place-items-center rounded-full border border-border bg-app-bg text-text"
               >
                 <Bell size={17} aria-hidden="true" />
@@ -476,7 +484,7 @@ function AuthenticatedShell({
               <button
                 type="button"
                 onClick={logout}
-                aria-label="Ondoka"
+                aria-label={t('common.logout')}
                 className="grid size-11 place-items-center rounded-full border border-border bg-app-bg text-text"
               >
                 <LogOut size={16} aria-hidden="true" />
@@ -493,15 +501,16 @@ function AuthenticatedShell({
               aria-hidden="true"
             />
             <div className="relative z-10">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center rounded-xl bg-surface/95 px-2 py-1 shadow-card">
                   <img src="/logo.png" alt="ODA" decoding="async" className="aspect-square h-7 w-7 object-contain" />
                 </span>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
+                  <LanguageSwitcher variant="dark" />
                   <button
                     type="button"
                     onClick={() => setNotifsOpen(true)}
-                    aria-label="Taarifa na Matangazo"
+                    aria-label={t('common.notifications')}
                     className="relative grid size-11 place-items-center rounded-full bg-surface/15 text-surface backdrop-blur-sm"
                   >
                     <Bell size={18} aria-hidden="true" />
@@ -514,7 +523,7 @@ function AuthenticatedShell({
                   <button
                     type="button"
                     onClick={logout}
-                    aria-label="Ondoka"
+                    aria-label={t('common.logout')}
                     className="grid size-11 place-items-center rounded-full bg-surface/15 text-surface backdrop-blur-sm"
                   >
                     <LogOut size={17} aria-hidden="true" />
@@ -523,7 +532,7 @@ function AuthenticatedShell({
               </div>
 
               <div className="mt-4 flex flex-col items-center text-center">
-                <button type="button" onClick={() => setActiveTab('account')} aria-label="Fungua Wasifu" className="rounded-full">
+                <button type="button" onClick={() => setActiveTab('account')} aria-label={t('common.openProfile')} className="rounded-full">
                   {user.avatarUrl ? (
                     <img src={resolveMediaUrl(user.avatarUrl, api.apiUrl) ?? ''} alt={user.fullName} loading="lazy" decoding="async" className="aspect-square size-16 rounded-full border-2 border-brand-gold object-cover shadow-card" />
                   ) : (
@@ -610,7 +619,7 @@ function AuthenticatedShell({
 
         {/* Mobile Fixed Bottom Nav with raised circular center button */}
         <nav
-          aria-label="Menyu kuu"
+          aria-label={t('common.mainNavAria')}
           className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] shadow-card md:hidden"
         >
           <div className="flex items-center justify-around px-2 py-1.5">

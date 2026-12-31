@@ -1,13 +1,14 @@
 import { Inbox } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useI18n } from '../i18n/LanguageContext';
+import { formatDate, translateStatus, type Lang } from '../i18n/translations';
 
 const tzsFormatter = new Intl.NumberFormat('en-TZ', { maximumFractionDigits: 0 });
 export const tzs = (n: number) => `TZS ${tzsFormatter.format(Number.isFinite(n) ? Math.round(n) : 0)}`;
-export const fmtDate = (iso: string) =>
-  new Intl.DateTimeFormat('sw-TZ', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Dar_es_Salaam' }).format(new Date(iso));
+export const fmtDate = (iso: string, lang: Lang = 'sw') => formatDate(iso, lang);
 
 export function EmptyStatePanel({
-  title = 'Hakuna data bado',
+  title,
   description,
   actionLabel,
   onAction,
@@ -23,6 +24,7 @@ export function EmptyStatePanel({
   compact?: boolean;
   className?: string;
 }) {
+  const { t } = useI18n();
   return (
     <div
       className={`flex flex-col items-center justify-center gap-2.5 rounded-2xl border border-dashed border-border bg-app-bg/70 px-4 text-center ${compact ? 'min-h-32 py-5' : 'min-h-44 py-8'} ${className}`}
@@ -31,7 +33,7 @@ export function EmptyStatePanel({
         {icon ?? <Inbox size={19} aria-hidden="true" />}
       </span>
       <div className="max-w-xs space-y-1">
-        <p className="text-sm font-bold text-text">{title}</p>
+        <p className="text-sm font-bold text-text">{title ?? t('common.noDataYet')}</p>
         {description && <p className="text-xs leading-relaxed text-text-muted">{description}</p>}
       </div>
       {actionLabel && onAction && (
@@ -75,15 +77,16 @@ export function PaginationControls({
   pageSize: number;
   onPageChange: (nextPage: number) => void;
 }) {
+  const { t } = useI18n();
   if (totalItems <= pageSize) return null;
   const safePage = Math.max(1, Math.min(page, totalPages));
   const start = (safePage - 1) * pageSize + 1;
   const end = Math.min(totalItems, safePage * pageSize);
 
   return (
-    <nav aria-label="Kurasa" className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs">
+    <nav aria-label={t('common.paginationAria')} className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs">
       <p className="font-medium text-text-muted">
-        Inaonyesha <strong className="text-text">{start}–{end}</strong> kati ya <strong className="text-text">{totalItems}</strong>
+        {t('common.showingRange', { start, end, total: totalItems })}
       </p>
       <div className="flex items-center gap-2">
         <button
@@ -92,10 +95,10 @@ export function PaginationControls({
           onClick={() => onPageChange(safePage - 1)}
           className="min-h-11 rounded-full border border-border bg-surface px-4 font-bold text-text-secondary hover:bg-tint disabled:opacity-40"
         >
-          Nyuma
+          {t('common.previous')}
         </button>
         <span className="px-1 font-bold text-text">
-          Ukurasa {safePage} / {totalPages}
+          {t('common.page')} {safePage} / {totalPages}
         </span>
         <button
           type="button"
@@ -103,7 +106,7 @@ export function PaginationControls({
           onClick={() => onPageChange(safePage + 1)}
           className="min-h-11 rounded-full border border-border bg-surface px-4 font-bold text-text-secondary hover:bg-tint disabled:opacity-40"
         >
-          Mbele
+          {t('common.next')}
         </button>
       </div>
     </nav>
@@ -138,10 +141,11 @@ const statusToneStyles: Record<StatusTone, string> = {
 };
 
 export function StatusPill({ status, tone }: { status: string; tone?: StatusTone }) {
+  const { lang } = useI18n();
   const resolved = tone ?? statusToneOf(status);
   return (
     <span className={`inline-flex items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-bold tracking-wide ${statusToneStyles[resolved]}`}>
-      {status}
+      {translateStatus(status, lang)}
     </span>
   );
 }
@@ -193,7 +197,7 @@ export function AreaChartCard({
   mode = 'revenue',
   right,
   testId,
-  emptyDescription = 'Mauzo au oda zitakapoingia, mwenendo wa wiki utaonekana hapa.',
+  emptyDescription,
   emptyActionLabel,
   onEmptyAction,
 }: {
@@ -207,6 +211,7 @@ export function AreaChartCard({
   emptyActionLabel?: string;
   onEmptyAction?: () => void;
 }) {
+  const { t } = useI18n();
   const hasData = data.length > 0 && data.some(p => (mode === 'revenue' ? p.revenue : p.orders) > 0);
   if (!hasData) {
     return (
@@ -219,8 +224,8 @@ export function AreaChartCard({
           {right}
         </div>
         <EmptyStatePanel
-          title="Hakuna data bado"
-          description={emptyDescription}
+          title={t('common.noDataYet')}
+          description={emptyDescription ?? t('chart.defaultEmpty')}
           actionLabel={emptyActionLabel}
           onAction={onEmptyAction}
           className="min-h-52"

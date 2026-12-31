@@ -10,6 +10,7 @@ import { OrderAgeBadge } from '../components/OrderAgeBadge';
 import { PayoutPinModal } from '../components/PayoutPinModal';
 import { QrScannerModal } from '../components/QrHandoff';
 import { AreaChartCard, exportCsv, fmtDate, KpiCard, StatusPill, tzs } from '../components/Widgets';
+import { useI18n } from '../i18n/LanguageContext';
 import { api, type User, type VendorMenuItem, type VendorOrder, type VendorSummary } from '../lib/api';
 import { resolveMediaUrl } from '../lib/image';
 import { playNotificationChime, useSoundAlert } from '../lib/sound';
@@ -47,6 +48,7 @@ export function VendorView({
   onOpenNotifs?: () => void;
   onNavigate?: (tab: string) => void;
 }) {
+  const { t } = useI18n();
   const [summary, setSummary] = useState<VendorSummary | null>(null);
   const [orders, setOrders] = useState<VendorOrder[]>([]);
   const [menu, setMenu] = useState<VendorMenuItem[]>([]);
@@ -256,10 +258,10 @@ export function VendorView({
           </span>
           <div className="min-w-0">
             <h2 className="truncate font-display text-base font-extrabold text-text">
-              {isOpen ? 'Duka wazi' : 'Duka limefungwa'}
+              {t(isOpen ? 'vendor.open' : 'vendor.closed')}
             </h2>
             <p className="truncate text-xs text-text-secondary">
-              {summary?.vendor.name ?? 'Mgahawa Wangu'} · {isOpen ? 'Unapokea oda za wateja sasa.' : 'Wateja hawawezi kuweka oda mpaka ufungue.'}
+              {summary?.vendor.name ?? 'ODA'} · {t(isOpen ? 'vendor.available' : 'vendor.closed')}
             </p>
           </div>
         </div>
@@ -288,14 +290,14 @@ export function VendorView({
               }`}
             />
           </span>
-          <span>{togglingOpen ? 'Inabadili…' : isOpen ? 'Duka wazi' : 'Duka limefungwa'}</span>
+          <span>{togglingOpen ? t('common.processing') : t(isOpen ? 'vendor.open' : 'vendor.closed')}</span>
         </button>
       </section>
 
       <div className="flex flex-wrap items-center justify-end gap-2">
         {newAlert && (
           <button type="button" onClick={() => setNewAlert(false)} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-brand-accent px-3 text-xs font-black text-surface">
-            <BellRing size={14} aria-hidden="true" /> Oda mpya!
+            <BellRing size={14} aria-hidden="true" /> {t('vendor.newOrders')}!
           </button>
         )}
         <button
@@ -307,7 +309,7 @@ export function VendorView({
               : 'border-brand-primary/30 bg-tint text-brand-primary hover:bg-brand-primary hover:text-surface'
           }`}
         >
-          {sound.active ? <><Volume2 size={14} aria-hidden="true" /> Zima sauti</> : <><VolumeX size={14} aria-hidden="true" /> Washa sauti</>}
+          {sound.active ? <><Volume2 size={14} aria-hidden="true" /> {t('notif.soundMute')}</> : <><VolumeX size={14} aria-hidden="true" /> {t('notif.soundEnable')}</>}
         </button>
         {pendingCount > 0 && (
           <span role="status" className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-brand-accent/10 px-3 text-xs font-bold text-brand-accent">

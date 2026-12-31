@@ -14,8 +14,16 @@ export function getPendingAgeSeverity(elapsedMinutes: number): PendingAgeSeverit
   return 'normal';
 }
 
-export function formatOrderElapsed(elapsedMinutes: number): string {
+export function formatOrderElapsed(elapsedMinutes: number, lang: 'sw' | 'en' = 'sw'): string {
   const safe = Math.max(0, Math.floor(Number.isFinite(elapsedMinutes) ? elapsedMinutes : 0));
+  if (lang === 'en') {
+    if (safe < 1) return 'Less than 1 min ago';
+    if (safe === 1) return '1 min ago';
+    if (safe < 60) return `${safe} min ago`;
+    const hours = Math.floor(safe / 60);
+    const mins = safe % 60;
+    return mins > 0 ? `${hours}h ${mins}m ago` : `${hours}h ago`;
+  }
   if (safe < 1) return 'Chini ya dakika 1 iliyopita';
   if (safe === 1) return 'Dakika 1 iliyopita';
   if (safe < 60) return `Dakika ${safe} zilizopita`;
