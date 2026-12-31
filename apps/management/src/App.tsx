@@ -3,10 +3,13 @@ import {
   CreditCard, LayoutDashboard, Link2, LogOut, MapPin, Plus, Search, Settings,
   UserCircle, Users, Utensils, Wallet,
 } from 'lucide-react';
-import { lazy, Suspense, useCallback, useEffect, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { MobileNotificationBanner, NotificationsDrawer, useNotifications } from './components/NotificationsCenter';
 import { useShellMode } from './hooks/useShellMode';
-import { api, clearToken, getToken, type User } from './lib/api';
+import {
+  api, clearToken, consumeReturnTo, consumeSessionExpiredNotice, getToken,
+  registerApiAuthHandlers, type User,
+} from './lib/api';
 import { resolveMediaUrl } from './lib/image';
 import { AccountView } from './views/AccountView';
 import { AdminView } from './views/AdminView';
@@ -32,7 +35,11 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(() => !getToken());
   const [loginError, setLoginError] = useState('');
+  const [sessionExpiredMsg, setSessionExpiredMsg] = useState(() => consumeSessionExpiredNotice());
+  const [forbiddenAlert, setForbiddenAlert] = useState('');
   const [activeTab, setActiveTab] = useState('overview');
+  const activeTabRef = useRef(activeTab);
+  activeTabRef.current = activeTab;
   const [toast, setToast] = useState('');
 
   const navigate = useCallback((path: string, replace = false) => {
@@ -58,6 +65,30 @@ export default function App() {
       : role === 'DELIVERY_AGENT' ? 'delivery-overview'
         : role === 'REFERRAL_AGENT' ? 'ref-overview'
           : 'overview';
+
+  const allowedTabsForRole = (role: string) =>
+    role === 'VENDOR' ? ['vendor-overview', 'vendor-orders', 'vendor-menu', 'vendor-reports', 'account']
+      : role === 'DELIVERY_AGENT' ? ['delivery-overview', 'delivery', 'delivery-earnings', 'account']
+        : role === 'REFERRAL_AGENT' ? ['ref-overview', 'ref-link', 'ref-list', 'ref-wallet', 'account']
+          : ['overview', 'orders', 'users', 'payments', 'referrals', 'alerts', 'zones', ...(role === 'SUPER_ADMIN' ? ['settings'] : []), 'account'];
+
+  useEffect(() => {
+    registerApiAuthHandlers({
+      getCurrentTab: () => activeTabRef.current,
+      onUnauthorized: () => {
+        setUser(null);
+        setForbiddenAlert('');
+        const notice = consumeSessionExpiredNotice() || 'Kikao chako kimeisha. Tafadhali ingia tena.';
+        setSessionExpiredMsg(notice);
+        navigate('/login', true);
+      },
+      onForbidden: msg => {
+        setForbiddenAlert(msg);
+        window.setTimeout(() => setForbiddenAlert(current => (current === msg ? '' : current)), 5000);
+      },
+    });
+    return () => registerApiAuthHandlers({});
+  }, [navigate]);
 
   useEffect(() => {
     if (!getToken()) return;
@@ -93,9 +124,14 @@ export default function App() {
         setLoginError('Akaunti hii haina ruhusa ya Management Portal.');
         return;
       }
+      setSessionExpiredMsg('');
+      setForbiddenAlert('');
       setUser(profile);
-      setActiveTab(defaultTab(profile.role));
-      navigate('/', true);
+      const returnTo = consumeReturnTo();
+      const validTabs = allowedTabsForRole(profile.role);
+      const nextTab = returnTo?.tab && validTabs.includes(returnTo.tab) ? returnTo.tab : defaultTab(profile.role);
+      setActiveTab(nextTab);
+      navigate(returnTo?.pathname && returnTo.pathname !== '/login' ? returnTo.pathname : '/', true);
     } catch (cause) {
       setLoginError(cause instanceof Error ? cause.message : 'Imeshindikana kuingia.');
     }
@@ -150,8 +186,13 @@ export default function App() {
                 className="min-h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text"
               />
             </label>
+            {sessionExpiredMsg && !loginError && (
+              <p role="alert" aria-live="polite" className="rounded-xl border border-warning/50 bg-warning/15 px-3 py-2 text-xs font-semibold text-text">
+                {sessionExpiredMsg}
+              </p>
+            )}
             {loginError && (
-              <p role="alert" className="rounded-xl border border-error/25 bg-error/10 px-3 py-2 text-xs font-semibold text-error">
+              <p role="alert" aria-live="assertive" className="rounded-xl border border-error/25 bg-error/10 px-3 py-2 text-xs font-semibold text-error">
                 {loginError}
               </p>
             )}
@@ -184,6 +225,7 @@ export default function App() {
       activeTab={activeTab}
       setActiveTab={setActiveTab}
       toast={toast}
+      forbiddenAlert={forbiddenAlert}
       notify={notify}
       logout={logout}
     />
@@ -196,6 +238,7 @@ function AuthenticatedShell({
   activeTab,
   setActiveTab,
   toast,
+  forbiddenAlert,
   notify,
   logout,
 }: {
@@ -204,6 +247,7 @@ function AuthenticatedShell({
   activeTab: string;
   setActiveTab: (tab: string) => void;
   toast: string;
+  forbiddenAlert: string;
   notify: (msg: string) => void;
   logout: () => void;
 }) {
@@ -480,6 +524,11 @@ function AuthenticatedShell({
         />
 
         <main className="mx-auto w-full max-w-7xl flex-1 space-y-5 px-4 pb-28 pt-5 md:px-6 md:pb-8">
+          {forbiddenAlert && (
+            <div role="alert" aria-live="assertive" className="rounded-xl border border-error/35 bg-error/10 px-4 py-2.5 text-sm font-bold text-error">
+              {forbiddenAlert}
+            </div>
+          )}
           {toast && (
             <div role="status" className="rounded-xl border border-success/30 bg-success/15 px-4 py-2.5 text-sm font-bold text-brand-green">
               {toast}

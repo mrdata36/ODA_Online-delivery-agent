@@ -2,6 +2,81 @@ import { syncServerClockFromResponse } from './clock';
 
 const baseUrl = (import.meta.env.VITE_API_URL?.trim() || 'http://localhost:3000').replace(/\/+$/, '');
 const tokenKey = `oda-mgmt-token:${baseUrl}`;
+const sessionExpiredKey = 'oda-mgmt-session-expired';
+const returnToKey = 'oda-mgmt-return-to';
+const SESSION_EXPIRED_MSG = 'Kikao chako kimeisha. Tafadhali ingia tena.';
+
+const AUTH_EXEMPT_PREFIXES = ['/api/auth/login', '/api/auth/otp/', '/api/auth/google', '/api/auth/pin/reset/'];
+let isRedirecting = false;
+
+type AuthHandlers = {
+  onUnauthorized?: () => void;
+  onForbidden?: (message: string) => void;
+  getCurrentTab?: () => string;
+};
+let authHandlers: AuthHandlers = {};
+
+export function registerApiAuthHandlers(handlers: AuthHandlers) {
+  authHandlers = handlers;
+}
+
+export function consumeSessionExpiredNotice(): string {
+  try {
+    const msg = sessionStorage.getItem(sessionExpiredKey) ?? '';
+    if (msg) sessionStorage.removeItem(sessionExpiredKey);
+    return msg;
+  } catch {
+    return '';
+  }
+}
+
+export function consumeReturnTo(): { pathname: string; tab?: string } | null {
+  try {
+    const raw = sessionStorage.getItem(returnToKey);
+    if (!raw) return null;
+    sessionStorage.removeItem(returnToKey);
+    const parsed = JSON.parse(raw) as { pathname?: unknown; tab?: unknown };
+    if (typeof parsed.pathname === 'string' && parsed.pathname.startsWith('/')) {
+      return {
+        pathname: parsed.pathname === '/login' ? '/' : parsed.pathname,
+        tab: typeof parsed.tab === 'string' ? parsed.tab : undefined,
+      };
+    }
+  } catch {
+    /* ignore malformed return path */
+  }
+  return null;
+}
+
+function isAuthExempt(path: string): boolean {
+  return AUTH_EXEMPT_PREFIXES.some(prefix => path.startsWith(prefix));
+}
+
+function handleAuthStatus(path: string, status: number, serverMessage?: string) {
+  if (status === 401) {
+    if (isAuthExempt(path)) return;
+    if (typeof window !== 'undefined' && window.location.pathname === '/login') return;
+    if (isRedirecting) return;
+    isRedirecting = true;
+    try {
+      const currentTab = authHandlers.getCurrentTab?.();
+      sessionStorage.setItem(returnToKey, JSON.stringify({
+        pathname: typeof window !== 'undefined' ? window.location.pathname : '/',
+        ...(currentTab ? { tab: currentTab } : {}),
+      }));
+      sessionStorage.setItem(sessionExpiredKey, SESSION_EXPIRED_MSG);
+    } catch {
+      /* ignore storage errors */
+    }
+    clearToken();
+    authHandlers.onUnauthorized?.();
+    return;
+  }
+  if (status === 403 && !isAuthExempt(path)) {
+    const msg = serverMessage ? `Huna ruhusa: ${serverMessage}` : 'Huna ruhusa ya kufanya hatua hii.';
+    authHandlers.onForbidden?.(msg);
+  }
+}
 
 export type UserRole = 'SUPER_ADMIN' | 'ADMIN' | 'VENDOR' | 'DELIVERY_AGENT' | 'REFERRAL_AGENT' | 'CUSTOMER';
 export type User = { id: string; fullName: string; phone: string; email: string | null; role: UserRole; avatarUrl?: string | null; hasPin?: boolean; hasPayoutPin?: boolean };
@@ -221,6 +296,7 @@ async function request<T>(path: string, options: { method?: 'GET' | 'POST' | 'PA
   if (!response.ok || !result?.success) {
     const code = result && !result.success ? result.error.code : undefined;
     const message = result && !result.success ? result.error.message : undefined;
+    handleAuthStatus(path, response.status, message);
     throw new ApiError(message ?? 'Ombi limeshindikana.', response.status, code);
   }
   return result.data;
@@ -232,6 +308,7 @@ export const api = {
   async login(identifier: string, password: string) {
     const data = await request<{ user: User; accessToken: string }>('/api/auth/login', { method: 'POST', body: { identifier, password } });
     sessionStorage.setItem(tokenKey, data.accessToken);
+    isRedirecting = false;
     return data.user;
   },
   me: () => request<User>('/api/auth/me'),
@@ -325,9 +402,11 @@ export const api = {
       body: blob,
       cache: 'no-store',
     });
+    syncServerClockFromResponse(response);
     const result = await response.json().catch(() => null) as Envelope<{ avatarUrl: string }> | null;
     if (!response.ok || !result?.success) {
       const message = result && !result.success ? result.error.message : undefined;
+      handleAuthStatus('/api/account/avatar', response.status, message);
       throw new ApiError(message ?? 'Imeshindikana kupakia picha.', response.status);
     }
     return result.data;
@@ -337,9 +416,11 @@ export const api = {
     const token = getToken();
     if (token) headers.set('Authorization', `Bearer ${token}`);
     const response = await fetch(`${baseUrl}/api/vendor/menu/image`, { method: 'POST', headers, body: file, cache: 'no-store' });
+    syncServerClockFromResponse(response);
     const result = await response.json().catch(() => null) as Envelope<{ imageUrl: string }> | null;
     if (!response.ok || !result?.success) {
       const message = result && !result.success ? result.error.message : undefined;
+      handleAuthStatus('/api/vendor/menu/image', response.status, message);
       throw new ApiError(message ?? 'Imeshindikana kupakia picha.', response.status);
     }
     return result.data;
