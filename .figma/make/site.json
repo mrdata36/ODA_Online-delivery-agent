@@ -1,0 +1,10 @@
+{
+  "description": "A secure campus food delivery platform for Arusha university communities, establishing customer accounts and role-based access for ordering and delivery services.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

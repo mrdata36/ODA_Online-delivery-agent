@@ -26,6 +26,18 @@ Use `pnpm dev` for API watch mode. `pnpm db:down` stops Compose without deleting
 
 Tests use real PostgreSQL. They create and drop a randomly named schema in the database referenced by `TEST_DATABASE_URL`, falling back to the one referenced by `DATABASE_URL`. The test DB role must be allowed to create schemas. Use a dedicated disposable database in CI; never point tests at production.
 
+## Package manager (pnpm via Corepack)
+
+The root `packageManager` is `pnpm@10.34.3` (a published release). Activate exactly that version:
+
+```sh
+corepack enable
+corepack prepare pnpm@10.34.3 --activate
+pnpm --version   # 10.34.3
+```
+
+If you see `ERR_PNPM_BAD_PM_VERSION`, your shell's pnpm differs from `packageManager`; run the `corepack prepare` line above (or call `corepack pnpm ...`). On Vercel set `ENABLE_EXPERIMENTAL_COREPACK=1` so the pinned version is used.
+
 ## Phase 1 API
 
 | Method | Path | Input or behavior |
@@ -69,3 +81,44 @@ SQL
 - Money is stored as integer TZS; the only monetary-adjacent decimal is the commission percentage. PostgreSQL checks order totals and positive item quantities. When order endpoints are introduced, **every** state transition must write `OrderStatusHistory` in the same transaction.
 - Phase 2 can add the customer PWA and role-based dashboard, vendor/menu discovery, and transactional order creation and status history. Payment, messaging, and commission workflows remain unimplemented.
 # ODA_Online-delivery-agent
+
+
+## Deployment
+
+> Never run migrations, seeds or scripts against a database you did not intend to change. Never commit `.env` files or real credentials; set them in the host dashboard.
+
+### API on Render (`apps/api`, Web Service)
+
+| Setting | Value |
+| --- | --- |
+| Root directory | repository root |
+| Build command | `corepack enable && pnpm install --frozen-lockfile && pnpm --filter @oda/shared build && pnpm --filter @oda/api db:generate && pnpm --filter @oda/api build` |
+| Pre-deploy command | `pnpm --filter @oda/api exec prisma migrate deploy` |
+| Start command | `pnpm --filter @oda/api start` |
+| Health check path | `/api/health` |
+
+Required environment variables: `DATABASE_URL`, `NODE_ENV=production`, `JWT_SECRET` (>= 32 chars), `PIN_PEPPER` (>= 32 chars), `CORS_ORIGINS` (the two Vercel origins, comma-separated, no trailing slash), `TRUST_PROXY=1` (Render puts one proxy in front of the service; without it every client shares the proxy IP for rate limiting), `WHATSAPP_CLOUD_API_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, and for images `STORAGE_PROVIDER=cloudinary` with `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (Render's disk is ephemeral, so the `local` provider must not be used in production). Optional: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `PIN_RESET_PAYOUT_HOLD_HOURS`, `BCRYPT_ROUNDS`, `LOG_LEVEL`.
+
+The seed script refuses to run when `NODE_ENV=production`. Create the first super admin once, from your machine or a Render shell, with strong credentials supplied through env vars or the interactive prompt:
+
+```sh
+SUPER_ADMIN_PHONE=+2557XXXXXXXX SUPER_ADMIN_EMAIL=you@example.com pnpm --filter @oda/api admin:create
+```
+
+Passwords shorter than 12 characters or matching common dev passwords are rejected.
+
+### Frontends on Vercel (`apps/customer`, `apps/management`)
+
+Create one Vercel project per app and keep "Include source files outside of the Root Directory" enabled.
+
+| Setting | Customer | Management |
+| --- | --- | --- |
+| Root directory | `apps/customer` | `apps/management` |
+| Framework preset | Vite | Vite |
+| Install command | `corepack enable && cd ../.. && pnpm install --frozen-lockfile` | same |
+| Build command | `pnpm build` | `pnpm build` |
+| Output directory | `dist` | `dist` |
+
+Environment variables: `ENABLE_EXPERIMENTAL_COREPACK=1` (use the pinned pnpm), `VITE_API_URL` (public Render API URL, e.g. `https://oda-api.onrender.com`, no trailing slash). Customer also: `VITE_GOOGLE_CLIENT_ID`. Management also: `VITE_PARTNER_WHATSAPP`.
+
+Neither frontend imports `@oda/shared`; building it (`pnpm --filter @oda/shared build`) is only required for the API and for root `pnpm typecheck`/`pnpm build`. Each app ships a `vercel.json` that rewrites `/(.*)` to `/index.html`, so refreshing a nested route such as `/oda/ODA-1001` never returns 404 (static assets are still served first).

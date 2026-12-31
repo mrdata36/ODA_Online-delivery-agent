@@ -1,0 +1,430 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  VENDOR
+  DELIVERY_AGENT
+  REFERRAL_AGENT
+  CUSTOMER
+}
+
+enum OrderStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  CANCELLED
+  PREPARING
+  READY
+  ASSIGNED
+  PICKED_UP
+  OUT_FOR_DELIVERY
+  DELIVERED
+}
+
+enum PaymentMethod {
+  CASH_ON_DELIVERY
+  MOBILE_MONEY
+}
+
+enum PaymentStatus {
+  UNPAID
+  PENDING_CONFIRMATION
+  PAID
+  REFUNDED
+}
+
+enum CommissionStatus {
+  PENDING
+  AVAILABLE
+  PAID
+  VOIDED
+}
+
+enum PayoutStatus {
+  REQUESTED
+  APPROVED
+  PAID
+  REJECTED
+}
+
+enum VehicleType {
+  BODA_BODA
+  BICYCLE
+  ON_FOOT
+}
+
+model User {
+  id                    String                @id @default(cuid())
+  fullName              String                @map("full_name")
+  phone                 String                @unique
+  email                 String?               @unique
+  passwordHash          String                @map("password_hash")
+  role                  Role                  @default(CUSTOMER)
+  isActive              Boolean               @default(true) @map("is_active")
+  avatarUrl             String?               @map("avatar_url")
+  payoutPinHash         String?               @map("payout_pin_hash")
+  pinFailedAttempts     Int                   @default(0) @map("pin_failed_attempts")
+  pinLockedUntil        DateTime?             @map("pin_locked_until")
+  payoutBlockedUntil    DateTime?             @map("payout_blocked_until")
+  tokenVersion          Int                   @default(0) @map("token_version")
+  createdAt             DateTime              @default(now()) @map("created_at")
+  updatedAt             DateTime              @updatedAt @map("updated_at")
+  deliveryAgentProfile  DeliveryAgentProfile?
+  vendors               Vendor[]
+  customerOrders        Order[]               @relation("CustomerOrders")
+  deliveries            Order[]               @relation("Deliveries")
+  statusChanges         OrderStatusHistory[]
+  referralProfile       ReferralProfile?      @relation("ReferralOwner")
+  approvedReferrals     ReferralProfile[]     @relation("ReferralApprover")
+  attribution           ReferralAttribution?
+  processedPayouts      PayoutRequest[]
+  reviews               Review[]              @relation("CustomerReviews")
+  agentReviews          Review[]              @relation("AgentReviews")
+  notifications         UserNotification[]
+
+  @@index([role])
+  @@index([createdAt])
+  @@map("users")
+}
+
+model DeliveryAgentProfile {
+  id          String      @id @default(cuid())
+  userId      String      @unique @map("user_id")
+  vehicleType VehicleType @map("vehicle_type")
+  isAvailable Boolean     @default(false) @map("is_available")
+  ratingAvg   Float       @default(0) @map("rating_avg")
+  ratingCount Int         @default(0) @map("rating_count")
+  createdAt   DateTime    @default(now()) @map("created_at")
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("delivery_agent_profiles")
+}
+
+model CampusZone {
+  id             String   @id @default(cuid())
+  name           String   @unique
+  deliveryFeeTzs Int      @map("delivery_fee_tzs")
+  isActive       Boolean  @default(true) @map("is_active")
+  vendors        Vendor[]
+  orders         Order[]
+
+  @@map("campus_zones")
+}
+
+model Vendor {
+  id          String     @id @default(cuid())
+  ownerId     String     @map("owner_id")
+  name        String
+  slug        String     @unique
+  description String?
+  avatarUrl   String?    @map("avatar_url")
+  ratingAvg   Float      @default(0) @map("rating_avg")
+  ratingCount Int        @default(0) @map("rating_count")
+  zoneId      String     @map("zone_id")
+  isOpen      Boolean    @default(false) @map("is_open")
+  phone       String
+  createdAt   DateTime   @default(now()) @map("created_at")
+  owner       User       @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  zone        CampusZone @relation(fields: [zoneId], references: [id], onDelete: Restrict)
+  menuItems   MenuItem[]
+  orders      Order[]
+  reviews     Review[]
+
+  @@index([ownerId])
+  @@index([zoneId])
+  @@index([createdAt])
+  @@map("vendors")
+}
+
+model MenuItem {
+  id          String      @id @default(cuid())
+  vendorId    String      @map("vendor_id")
+  name        String
+  description String?
+  priceTzs        Int         @map("price_tzs")
+  discountPercent Int         @default(0) @map("discount_percent")
+  category        String
+  isAvailable Boolean     @default(true) @map("is_available")
+  imageUrl    String?     @map("image_url")
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+  vendor      Vendor      @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  orderItems  OrderItem[]
+
+  @@index([vendorId])
+  @@index([createdAt])
+  @@map("menu_items")
+}
+
+model Order {
+  id               String               @id @default(cuid())
+  orderRef         String               @unique @map("order_ref")
+  customerId       String               @map("customer_id")
+  vendorId         String               @map("vendor_id")
+  deliveryAgentId  String?              @map("delivery_agent_id")
+  zoneId           String               @map("zone_id")
+  status           OrderStatus          @default(PENDING)
+  foodSubtotalTzs  Int                  @map("food_subtotal_tzs")
+  deliveryFeeTzs   Int                  @map("delivery_fee_tzs")
+  totalTzs         Int                  @map("total_tzs")
+  paymentMethod    PaymentMethod        @map("payment_method")
+  paymentStatus    PaymentStatus        @default(UNPAID) @map("payment_status")
+  paymentRef       String?              @map("payment_ref")
+  deliveryLandmark String               @map("delivery_landmark")
+  customerNote     String?              @map("customer_note")
+  pickupCode       String?              @map("pickup_code")
+  deliveryCode     String?              @map("delivery_code")
+  prepTimeMinutes  Int?                 @map("prep_time_minutes")
+  codConfirmed     Boolean              @default(false) @map("cod_confirmed")
+  createdAt        DateTime             @default(now()) @map("created_at")
+  updatedAt        DateTime             @updatedAt @map("updated_at")
+  deliveredAt      DateTime?            @map("delivered_at")
+  customer         User                 @relation("CustomerOrders", fields: [customerId], references: [id], onDelete: Restrict)
+  vendor           Vendor               @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  deliveryAgent    User?                @relation("Deliveries", fields: [deliveryAgentId], references: [id], onDelete: Restrict)
+  zone             CampusZone           @relation(fields: [zoneId], references: [id], onDelete: Restrict)
+  items            OrderItem[]
+  history          OrderStatusHistory[]
+  commission       Commission?
+  review           Review?
+
+  @@index([customerId])
+  @@index([vendorId])
+  @@index([deliveryAgentId])
+  @@index([zoneId])
+  @@index([status])
+  @@index([paymentStatus])
+  @@index([createdAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id           String   @id @default(cuid())
+  orderId      String   @map("order_id")
+  menuItemId   String   @map("menu_item_id")
+  nameSnapshot String   @map("name_snapshot")
+  unitPriceTzs Int      @map("unit_price_tzs")
+  quantity     Int
+  order        Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  menuItem     MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@index([menuItemId])
+  @@map("order_items")
+}
+
+model OrderStatusHistory {
+  id          String       @id @default(cuid())
+  orderId     String       @map("order_id")
+  fromStatus  OrderStatus? @map("from_status")
+  toStatus    OrderStatus  @map("to_status")
+  changedById String       @map("changed_by_id")
+  note        String?
+  createdAt   DateTime     @default(now()) @map("created_at")
+  order       Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  changedBy   User         @relation(fields: [changedById], references: [id], onDelete: Restrict)
+
+  @@index([orderId, createdAt])
+  @@index([changedById])
+  @@index([toStatus])
+  @@index([createdAt])
+  @@map("order_status_history")
+}
+
+model ReferralProfile {
+  id           String                @id @default(cuid())
+  userId       String                @unique @map("user_id")
+  code         String                @unique
+  isApproved   Boolean               @default(false) @map("is_approved")
+  approvedById String?               @map("approved_by_id")
+  createdAt    DateTime              @default(now()) @map("created_at")
+  user         User                  @relation("ReferralOwner", fields: [userId], references: [id], onDelete: Restrict)
+  approvedBy   User?                 @relation("ReferralApprover", fields: [approvedById], references: [id], onDelete: Restrict)
+  attributions ReferralAttribution[]
+  commissions  Commission[]
+  payouts      PayoutRequest[]
+
+  @@index([userId])
+  @@index([approvedById])
+  @@index([createdAt])
+  @@map("referral_profiles")
+}
+
+model ReferralAttribution {
+  id                String          @id @default(cuid())
+  referredUserId    String          @unique @map("referred_user_id")
+  referralProfileId String          @map("referral_profile_id")
+  createdAt         DateTime        @default(now()) @map("created_at")
+  referredUser      User            @relation(fields: [referredUserId], references: [id], onDelete: Restrict)
+  referralProfile   ReferralProfile @relation(fields: [referralProfileId], references: [id], onDelete: Restrict)
+
+  @@index([referredUserId])
+  @@index([referralProfileId])
+  @@index([createdAt])
+  @@map("referral_attributions")
+}
+
+/// Phase 1 stores these values only: food subtotal base, 5% first order / 2% repeat
+/// within 30 days, and maturity 7 days after delivery. No calculation runs here.
+model Commission {
+  id                String           @id @default(cuid())
+  referralProfileId String           @map("referral_profile_id")
+  orderId           String           @unique @map("order_id")
+  ratePercent       Decimal          @map("rate_percent") @db.Decimal(5, 2)
+  baseAmountTzs     Int              @map("base_amount_tzs")
+  amountTzs         Int              @map("amount_tzs")
+  status            CommissionStatus @default(PENDING)
+  maturesAt         DateTime         @map("matures_at")
+  paidAt            DateTime?        @map("paid_at")
+  voidReason        String?          @map("void_reason")
+  createdAt         DateTime         @default(now()) @map("created_at")
+  referralProfile   ReferralProfile  @relation(fields: [referralProfileId], references: [id], onDelete: Restrict)
+  order             Order            @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@index([referralProfileId])
+  @@index([orderId])
+  @@index([status, maturesAt])
+  @@index([createdAt])
+  @@map("commissions")
+}
+
+model PayoutRequest {
+  id                String          @id @default(cuid())
+  referralProfileId String          @map("referral_profile_id")
+  amountTzs         Int             @map("amount_tzs")
+  paymentNetwork    String?         @map("payment_network")
+  paymentPhone      String?         @map("payment_phone")
+  referenceNote     String?         @map("reference_note")
+  status            PayoutStatus    @default(REQUESTED)
+  processedById     String?         @map("processed_by_id")
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
+  referralProfile   ReferralProfile @relation(fields: [referralProfileId], references: [id], onDelete: Restrict)
+  processedBy       User?           @relation(fields: [processedById], references: [id], onDelete: Restrict)
+
+  @@index([referralProfileId])
+  @@index([processedById])
+  @@index([status])
+  @@index([createdAt])
+  @@map("payout_requests")
+}
+
+/// WhatsApp one-time codes: only an HMAC of the 4-digit code is stored.
+model OtpCode {
+  id         String    @id @default(cuid())
+  phone      String
+  codeHash   String    @map("code_hash")
+  attempts   Int       @default(0)
+  expiresAt  DateTime  @map("expires_at")
+  consumedAt DateTime? @map("consumed_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@index([phone, createdAt])
+  @@map("otp_codes")
+}
+
+/// Anti-leakage log for blocked phone number patterns in vendor text fields.
+model LeakageAlert {
+  id             String   @id @default(cuid())
+  actorId        String   @map("actor_id")
+  actorRole      Role     @map("actor_role")
+  source         String
+  targetId       String?  @map("target_id")
+  snippet        String
+  matchedPattern String   @map("matched_pattern")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("leakage_alerts")
+}
+
+/// Chronological log of sensitive admin actions.
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String   @map("actor_id")
+  actorRole  Role     @map("actor_role")
+  action     String
+  targetType String   @map("target_type")
+  targetId   String?  @map("target_id")
+  details    String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+/// Editable platform settings (Super Admin only).
+model SystemConfig {
+  id                       String   @id @default("default")
+  firstOrderCommissionPct  Int      @default(5) @map("first_order_commission_pct")
+  repeatOrderCommissionPct Int      @default(2) @map("repeat_order_commission_pct")
+  commissionMaturityDays   Int      @default(7) @map("commission_maturity_days")
+  repeatWindowDays         Int      @default(30) @map("repeat_window_days")
+  orderAcceptTimeoutSec    Int      @default(180) @map("order_accept_timeout_sec")
+  updatedAt                DateTime @updatedAt @map("updated_at")
+
+  @@map("system_config")
+}
+
+/// Support disputes and delivery-agent issue reports.
+model SupportTicket {
+  id             String   @id @default(cuid())
+  reporterId     String   @map("reporter_id")
+  reporterRole   Role     @map("reporter_role")
+  orderId        String?  @map("order_id")
+  category       String
+  message        String
+  status         String   @default("OPEN")
+  resolutionNote String?  @map("resolution_note")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@index([status, createdAt])
+  @@map("support_tickets")
+}
+
+/// Customer ratings & reviews after order delivery (updates Vendor & DeliveryAgent averages).
+model Review {
+  id              String   @id @default(cuid())
+  orderId         String   @unique @map("order_id")
+  customerId      String   @map("customer_id")
+  vendorId        String   @map("vendor_id")
+  deliveryAgentId String?  @map("delivery_agent_id")
+  rating          Int
+  comment         String?
+  createdAt       DateTime @default(now()) @map("created_at")
+  order           Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  customer        User     @relation("CustomerReviews", fields: [customerId], references: [id], onDelete: Restrict)
+  vendor          Vendor   @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  deliveryAgent   User?    @relation("AgentReviews", fields: [deliveryAgentId], references: [id], onDelete: SetNull)
+
+  @@index([vendorId])
+  @@index([deliveryAgentId])
+  @@index([createdAt])
+  @@map("reviews")
+}
+
+/// Per-user notifications (including security alerts such as PIN reset).
+model UserNotification {
+  id        String    @id @default(cuid())
+  userId    String    @map("user_id")
+  title     String
+  message   String
+  category  String    @default("security")
+  readAt    DateTime? @map("read_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("user_notifications")
+}

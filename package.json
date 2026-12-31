@@ -1,0 +1,26 @@
+{
+  "name": "oda",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.34.3",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "pnpm --filter @oda/shared build && pnpm --filter @oda/api db:generate && pnpm --filter @oda/api dev",
+    "build": "pnpm --filter @oda/shared build && pnpm --filter @oda/api build && pnpm --filter ./apps/management build && pnpm --filter ./apps/customer build",
+    "typecheck": "pnpm --filter @oda/shared build && pnpm --filter @oda/shared typecheck && pnpm --filter @oda/api typecheck && pnpm --filter ./apps/management exec tsc --noEmit && pnpm --filter ./apps/customer exec tsc --noEmit",
+    "lint": "eslint .",
+    "test": "pnpm --filter @oda/shared build && pnpm --filter @oda/api test",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:migrate": "pnpm --filter @oda/api db:migrate",
+    "db:seed": "pnpm --filter @oda/shared build && pnpm --filter @oda/api db:seed",
+    "db:reset": "pnpm --filter @oda/api db:reset"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "eslint": "^9.39.0",
+    "typescript": "~5.8.3",
+    "typescript-eslint": "^8.57.0"
+  }
+}
