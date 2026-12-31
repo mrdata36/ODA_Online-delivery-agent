@@ -11,9 +11,9 @@ import { Back, Empty, ErrorMessage, field, FoodPhoto, panel, primary, RatingValu
 
 function Totals({ subtotal, fee }: { subtotal: number; fee: number }) {
   return <dl className="space-y-2 text-sm">
-    <div className="flex justify-between gap-3"><dt className="text-muted">Chakula</dt><dd className="font-semibold">{tzs(subtotal)}</dd></div>
-    <div className="flex justify-between gap-3"><dt className="text-muted">Usafiri</dt><dd className="font-semibold">{tzs(fee)}</dd></div>
-    <div className="flex justify-between gap-3 border-t border-dashed border-border pt-3 text-lg font-extrabold"><dt>Jumla</dt><dd>{tzs(subtotal + fee)}</dd></div>
+    <div className="flex justify-between gap-3"><dt className="text-muted">Chakula</dt><dd className="whitespace-nowrap font-semibold tabular-nums">{tzs(subtotal)}</dd></div>
+    <div className="flex justify-between gap-3"><dt className="text-muted">Usafiri</dt><dd className="whitespace-nowrap font-semibold tabular-nums">{tzs(fee)}</dd></div>
+    <div className="flex justify-between gap-3 border-t border-dashed border-border pt-3 text-lg font-extrabold"><dt>Jumla</dt><dd className="whitespace-nowrap tabular-nums">{tzs(subtotal + fee)}</dd></div>
   </dl>;
 }
 
@@ -162,17 +162,17 @@ function ActiveCard({ order }: { order: CustomerOrder }) {
     <p className="inline-flex rounded-full bg-background px-3 py-1 text-sm font-bold">{order.orderRef}</p>
 
     {!cancelled && order.systemNotice && order.status === 'READY' && (
-      <div role="status" className="rounded-2xl border border-warning/60 bg-warning/20 px-4 py-3 text-xs font-semibold text-text">
+      <div role="status" className="rounded-2xl border border-brand-primary/30 bg-brand-primary/5 px-4 py-3 text-xs font-semibold text-text">
         {order.systemNotice}
       </div>
     )}
 
     {!cancelled && order.deliveryCode && (
-      <div className="space-y-3 rounded-2xl border border-brand-gold/50 bg-brand-gold/10 px-4 py-3">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
+      <div className="space-y-3 rounded-2xl border border-brand-secondary/20 bg-background px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
             <p className="flex items-center gap-1.5 text-xs font-bold text-text">
-              <KeyRound size={15} className="text-brand-primary" /> Namba ya Makabidhiano (Delivery Code)
+              <KeyRound size={15} className="shrink-0 text-brand-primary" aria-hidden="true" /> Namba ya Makabidhiano (Delivery Code)
             </p>
             <p className="mt-0.5 text-xs text-muted">Onyesha QR au namba hii kwa Delivery Agent akifikisha chakula chako.</p>
           </div>
@@ -202,7 +202,7 @@ function ActiveCard({ order }: { order: CustomerOrder }) {
       <div className="flex gap-1.5" role="progressbar" aria-label="Maendeleo ya oda" aria-valuemin={1} aria-valuemax={4} aria-valuenow={progressOf(stage) + 1} aria-valuetext={progressSteps[progressOf(stage)]}>
         {progressSteps.map((label, index) => <span key={label} className={`h-1.5 flex-1 rounded-full ${index <= progressOf(stage) ? 'bg-success' : 'bg-border'}`} />)}
       </div>
-      <ol className="flex gap-1.5">{progressSteps.map((label, index) => <li key={label} className={`flex-1 text-center text-xs ${index === progressOf(stage) ? 'font-extrabold text-brand-leaf' : 'text-muted'}`}>{label}</li>)}</ol>
+      <ol className="grid grid-cols-4 gap-1">{progressSteps.map((label, index) => <li key={label} className={`break-words text-center text-[11px] leading-tight ${index === progressOf(stage) ? 'font-extrabold text-brand-leaf' : 'text-muted'}`}>{label}</li>)}</ol>
     </div>}
 
     <p className="flex items-center gap-2 rounded-xl bg-background px-3 py-2 text-xs text-muted">
@@ -216,10 +216,10 @@ function ActiveCard({ order }: { order: CustomerOrder }) {
         <span className="grid size-9 shrink-0 place-items-center rounded-full bg-background"><ChevronDown size={18} className={details ? 'rotate-180' : ''} /></span>
       </button>
       {details && <dl id={`delivery-${order.orderRef}`} className="space-y-2 border-t border-border px-3 py-3 text-sm">
-        <div className="flex justify-between gap-3"><dt className="text-muted">Eneo</dt><dd className="text-right font-semibold">{order.zone.name}</dd></div>
-        <div className="flex justify-between gap-3"><dt className="text-muted">Mahali</dt><dd className="text-right font-semibold">{order.deliveryLandmark}</dd></div>
-        <div className="flex justify-between gap-3"><dt className="text-muted">Maelekezo</dt><dd className="text-right font-semibold">{order.customerNote || 'Hakuna'}</dd></div>
-        <div className="flex justify-between gap-3"><dt className="text-muted">Malipo</dt><dd className="text-right font-semibold">{methodName}</dd></div>
+        <div className="flex justify-between gap-3"><dt className="shrink-0 text-muted">Eneo</dt><dd className="min-w-0 break-words text-right font-semibold">{order.zone.name}</dd></div>
+        <div className="flex justify-between gap-3"><dt className="shrink-0 text-muted">Mahali</dt><dd className="min-w-0 break-words text-right font-semibold">{order.deliveryLandmark}</dd></div>
+        <div className="flex justify-between gap-3"><dt className="shrink-0 text-muted">Maelekezo</dt><dd className="min-w-0 break-words text-right font-semibold">{order.customerNote || 'Hakuna'}</dd></div>
+        <div className="flex justify-between gap-3"><dt className="shrink-0 text-muted">Malipo</dt><dd className="min-w-0 break-words text-right font-semibold">{methodName}</dd></div>
       </dl>}
     </div>
   </section>;
@@ -378,7 +378,7 @@ export function Tracking() {
     </section>
     <section className={`${panel} space-y-3`} aria-label="Risiti ya oda">
       <h2 className="font-extrabold">Risiti</h2>
-      {order.items.map(line => <p key={line.id} className="flex justify-between gap-3 text-sm"><span>{line.quantity} × {line.nameSnapshot}</span><strong>{tzs(line.lineTotalTzs)}</strong></p>)}
+      {order.items.map(line => <p key={line.id} className="flex items-start justify-between gap-3 text-sm"><span className="min-w-0 flex-1 break-words">{line.quantity} × {line.nameSnapshot}</span><strong className="shrink-0 whitespace-nowrap tabular-nums">{tzs(line.lineTotalTzs)}</strong></p>)}
       <div className="border-t border-dashed border-border pt-3"><Totals subtotal={order.foodSubtotalTzs} fee={order.deliveryFeeTzs} /></div>
       <p className="flex flex-wrap items-center gap-2 text-sm">
         <Wallet size={18} className="shrink-0 text-brand-secondary" />
@@ -389,11 +389,11 @@ export function Tracking() {
       {order.customerNote && <p className="text-sm text-muted">Maelekezo: {order.customerNote}</p>}
     </section>
     {(showReviewPrompt || sent || Boolean(order.review)) && completed && !cancelled && (
-      <section className={`${panel} space-y-3 ${order.isFirstDeliveredOrder && showReviewPrompt ? 'border-brand-gold ring-2 ring-brand-gold/30' : ''}`} aria-label="Tathmini">
+      <section className={`${panel} space-y-3 ${order.isFirstDeliveredOrder && showReviewPrompt ? 'border-brand-secondary ring-1 ring-brand-secondary/20' : ''}`} aria-label="Tathmini">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-extrabold">Tathmini oda</h2>
           {order.isFirstDeliveredOrder && showReviewPrompt && (
-            <span className="rounded-full bg-brand-gold px-2.5 py-0.5 text-[11px] font-bold text-text">Oda yako ya kwanza!</span>
+            <span className="rounded-full bg-brand-secondary px-2.5 py-0.5 text-[11px] font-bold text-warning">Oda yako ya kwanza!</span>
           )}
         </div>
         {sent || order.review ? (
