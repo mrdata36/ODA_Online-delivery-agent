@@ -1,11 +1,11 @@
 import {
   AlertTriangle, Bike, CheckCircle2, ClipboardList, Clock3, CreditCard,
-  Download, MapPin, ShieldAlert, Trash2, TrendingUp, UserPlus, Users, Wallet, XCircle,
+  Download, MapPin, Search, ShieldAlert, Trash2, TrendingUp, UserPlus, Users, Wallet, XCircle,
 } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ConfirmReasonDialog } from '../components/ConfirmReasonDialog';
 import { OrderAgeBadge } from '../components/OrderAgeBadge';
-import { AreaChartCard, EmptyStatePanel, exportCsv, fmtDate, KpiCard, StatusPill, tzs } from '../components/Widgets';
+import { AreaChartCard, EmptyStatePanel, exportCsv, fmtDate, KpiCard, PaginationControls, StatusPill, tzs } from '../components/Widgets';
 import {
   api, type AdminAgentsResponse, type AdminAlerts, type AdminCommissionRow,
   type AdminOrder, type AdminOverview, type AdminPaymentRow, type AdminPayout, type AdminUserRow,
@@ -13,6 +13,14 @@ import {
 } from '../lib/api';
 
 const terminalStatuses = new Set<OrderStatus>(['DELIVERED', 'CANCELLED', 'REJECTED']);
+const PAGE_SIZE = 10;
+
+function paginate<T>(list: T[], page: number, pageSize = PAGE_SIZE) {
+  const totalPages = Math.max(1, Math.ceil(list.length / pageSize));
+  const safePage = Math.max(1, Math.min(page, totalPages));
+  const start = (safePage - 1) * pageSize;
+  return { items: list.slice(start, start + pageSize), page: safePage, totalPages };
+}
 
 export function AdminView({
   section,
@@ -29,6 +37,20 @@ export function AdminView({
   const [range, setRange] = useState<'today' | '7d' | '30d' | 'all'>('all');
   const [zoneFilter, setZoneFilter] = useState('');
   const [orderFilter, setOrderFilter] = useState<'all' | 'unassigned' | 'delayed' | 'active'>('all');
+  const [orderSearch, setOrderSearch] = useState('');
+  const [orderPage, setOrderPage] = useState(1);
+  const [userSearch, setUserSearch] = useState('');
+  const [userStatusFilter, setUserStatusFilter] = useState<'ALL' | 'ACTIVE' | 'SUSPENDED'>('ALL');
+  const [userPage, setUserPage] = useState(1);
+  const [paymentSearch, setPaymentSearch] = useState('');
+  const [paymentFilter, setPaymentFilter] = useState<'ALL' | 'UNPAID' | 'PENDING_CONFIRMATION' | 'PAID' | 'REFUNDED'>('ALL');
+  const [paymentPage, setPaymentPage] = useState(1);
+  const [agentSearch, setAgentSearch] = useState('');
+  const [agentFilter, setAgentFilter] = useState<'ALL' | 'APPROVED' | 'PENDING'>('ALL');
+  const [agentPage, setAgentPage] = useState(1);
+  const [commSearch, setCommSearch] = useState('');
+  const [commFilter, setCommFilter] = useState<'ALL' | 'PENDING' | 'AVAILABLE' | 'PAID' | 'VOIDED'>('ALL');
+  const [commPage, setCommPage] = useState(1);
 
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [orders, setOrders] = useState<AdminOrder[]>([]);
@@ -146,11 +168,50 @@ export function AdminView({
   ].map(o => o.id));
 
   const visibleOrders = orders.filter(order => {
-    if (orderFilter === 'unassigned') return !order.deliveryAgentId && !terminalStatuses.has(order.status);
-    if (orderFilter === 'delayed') return delayedIds.has(order.id);
-    if (orderFilter === 'active') return !terminalStatuses.has(order.status);
-    return true;
+    const matchFilter =
+      orderFilter === 'unassigned' ? (!order.deliveryAgentId && !terminalStatuses.has(order.status))
+        : orderFilter === 'delayed' ? delayedIds.has(order.id)
+          : orderFilter === 'active' ? !terminalStatuses.has(order.status)
+            : true;
+    if (!matchFilter) return false;
+    const q = orderSearch.trim().toLowerCase();
+    return !q || `${order.orderRef} ${order.customer.fullName} ${order.customer.phone} ${order.vendor.name} ${order.zone.name}`.toLowerCase().includes(q);
   });
+  const pagedOrders = paginate(visibleOrders, orderPage);
+
+  const filteredUsers = users.filter(u => {
+    const matchStatus = userStatusFilter === 'ALL' || (userStatusFilter === 'ACTIVE' ? u.isActive : !u.isActive);
+    if (!matchStatus) return false;
+    const q = userSearch.trim().toLowerCase();
+    const vendorName = u.vendors?.[0]?.name ?? '';
+    const code = u.referralProfile?.code ?? '';
+    return !q || `${u.fullName} ${u.phone} ${u.email ?? ''} ${vendorName} ${code}`.toLowerCase().includes(q);
+  });
+  const pagedUsers = paginate(filteredUsers, userPage);
+
+  const filteredPayments = payments.filter(p => {
+    const matchStatus = paymentFilter === 'ALL' || p.paymentStatus === paymentFilter;
+    if (!matchStatus) return false;
+    const q = paymentSearch.trim().toLowerCase();
+    return !q || `${p.orderRef} ${p.customer.fullName} ${p.vendor.name} ${p.paymentRef ?? ''}`.toLowerCase().includes(q);
+  });
+  const pagedPayments = paginate(filteredPayments, paymentPage);
+
+  const filteredAgents = (agentsData?.agents ?? []).filter(a => {
+    const matchStatus = agentFilter === 'ALL' || (agentFilter === 'APPROVED' ? a.isApproved : !a.isApproved);
+    if (!matchStatus) return false;
+    const q = agentSearch.trim().toLowerCase();
+    return !q || `${a.user.fullName} ${a.user.phone} ${a.code}`.toLowerCase().includes(q);
+  });
+  const pagedAgents = paginate(filteredAgents, agentPage);
+
+  const filteredCommissions = commissions.filter(c => {
+    const matchStatus = commFilter === 'ALL' || c.status === commFilter;
+    if (!matchStatus) return false;
+    const q = commSearch.trim().toLowerCase();
+    return !q || `${c.orderRef} ${c.agentName} ${c.agentCode}`.toLowerCase().includes(q);
+  });
+  const pagedCommissions = paginate(filteredCommissions, commPage);
 
   const exportPlatformCsv = () => exportCsv(
     'oda-platform-report.csv',
@@ -307,19 +368,32 @@ export function AdminView({
                 <button
                   key={val}
                   type="button"
-                  onClick={() => setOrderFilter(val)}
+                  onClick={() => { setOrderFilter(val); setOrderPage(1); }}
                   className={`min-h-9 rounded-full px-4 text-xs font-bold ${orderFilter === val ? 'bg-brand-primary text-surface' : 'border border-border bg-surface text-text-secondary hover:bg-tint'}`}
                 >
                   {label}
                 </button>
               ))}
             </div>
-            <span className="text-xs font-semibold text-text-muted">{visibleOrders.length} oda · {activeDeliveryAgents.length} Delivery Agents</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-2 rounded-full border border-border bg-surface px-3">
+                <Search size={14} className="text-text-muted" aria-hidden="true" />
+                <input
+                  type="search"
+                  value={orderSearch}
+                  onChange={e => { setOrderSearch(e.target.value); setOrderPage(1); }}
+                  placeholder="Tafuta oda, mteja, vendor…"
+                  aria-label="Tafuta oda"
+                  className="min-h-9 w-48 bg-transparent text-xs text-text placeholder:text-text-muted focus:outline-none"
+                />
+              </div>
+              <span className="text-xs font-semibold text-text-muted">{visibleOrders.length} oda · {activeDeliveryAgents.length} Delivery Agents</span>
+            </div>
           </div>
 
           {!visibleOrders.length ? (
             <div className="rounded-2xl border border-border bg-surface p-8 text-center text-sm text-text-muted shadow-card">Hakuna oda kwenye kichujio hiki.</div>
-          ) : visibleOrders.map(order => {
+          ) : pagedOrders.items.map(order => {
             const isTerminal = terminalStatuses.has(order.status);
             const selectedAgent = assignPick[order.id] ?? order.deliveryAgentId ?? '';
             return (
@@ -395,25 +469,129 @@ export function AdminView({
               </div>
             );
           })}
+          <PaginationControls
+            page={pagedOrders.page}
+            totalPages={pagedOrders.totalPages}
+            totalItems={visibleOrders.length}
+            pageSize={PAGE_SIZE}
+            onPageChange={setOrderPage}
+          />
         </div>
       )}
 
       {/* 3. WATUMIAJI */}
       {section === 'users' && (
         <div className="space-y-3">
-          <div className="flex flex-wrap gap-2">
-            {([['CUSTOMER', 'Wateja'], ['VENDOR', 'Vendors'], ['DELIVERY_AGENT', 'Delivery Agents'], ['REFERRAL_AGENT', 'Referral Agents']] as [UserRole, string][]).map(([r, label]) => (
-              <button
-                key={r}
-                type="button"
-                onClick={() => setUserRoleTab(r)}
-                className={`min-h-9 rounded-full px-4 text-xs font-bold ${userRoleTab === r ? 'bg-brand-primary text-surface' : 'border border-border bg-surface text-text-secondary hover:bg-tint'}`}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-2">
+              {([['CUSTOMER', 'Wateja'], ['VENDOR', 'Vendors'], ['DELIVERY_AGENT', 'Delivery Agents'], ['REFERRAL_AGENT', 'Referral Agents']] as [UserRole, string][]).map(([r, label]) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => { setUserRoleTab(r); setUserPage(1); }}
+                  className={`min-h-9 rounded-full px-4 text-xs font-bold ${userRoleTab === r ? 'bg-brand-primary text-surface' : 'border border-border bg-surface text-text-secondary hover:bg-tint'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-2 rounded-full border border-border bg-surface px-3">
+                <Search size={14} className="text-text-muted" aria-hidden="true" />
+                <input
+                  type="search"
+                  value={userSearch}
+                  onChange={e => { setUserSearch(e.target.value); setUserPage(1); }}
+                  placeholder="Tafuta jina, simu, code…"
+                  aria-label="Tafuta watumiaji"
+                  className="min-h-9 w-44 bg-transparent text-xs text-text placeholder:text-text-muted focus:outline-none"
+                />
+              </div>
+              <select
+                aria-label="Chuja hali ya mtumiaji"
+                value={userStatusFilter}
+                onChange={e => { setUserStatusFilter(e.target.value as 'ALL' | 'ACTIVE' | 'SUSPENDED'); setUserPage(1); }}
+                className="min-h-9 rounded-full border border-border bg-surface px-3 text-xs font-bold text-text"
               >
-                {label}
-              </button>
-            ))}
+                <option value="ALL">Hali zote</option>
+                <option value="ACTIVE">Hai (Active)</option>
+                <option value="SUSPENDED">Imesimamishwa</option>
+              </select>
+            </div>
           </div>
-          <div className="overflow-x-auto rounded-2xl border border-border bg-surface shadow-card">
+
+          {/* Mobile cards (< 768px) */}
+          <div className="space-y-3 md:hidden">
+            {!filteredUsers.length ? (
+              <div className="rounded-2xl border border-border bg-surface p-6 text-center text-xs text-text-muted shadow-card">
+                Hakuna watumiaji kwenye kichujio hiki.
+              </div>
+            ) : pagedUsers.items.map(u => {
+              const vendor = u.vendors?.[0];
+              const deliveryProf = u.deliveryAgentProfile;
+              const refProf = u.referralProfile;
+              return (
+                <article key={u.id} className="space-y-2.5 rounded-2xl border border-border bg-surface p-4 shadow-card">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-text">{u.fullName}</p>
+                      {vendor && <p className="truncate text-xs text-text-muted">{vendor.name}</p>}
+                      <p className="mt-0.5 text-xs text-text-muted">{u.phone}{u.email ? ` · ${u.email}` : ''}</p>
+                    </div>
+                    <StatusPill status={u.isActive ? 'AVAILABLE' : 'SUSPENDED'} />
+                  </div>
+                  <div className="text-xs text-text-secondary">
+                    {u.role === 'VENDOR' && vendor ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <select
+                          aria-label={`Eneo la ${vendor.name}`}
+                          value={vendor.zoneId}
+                          onChange={e => void act(() => api.updateVendor(vendor.id, { zoneId: e.target.value }), `${vendor.name} imehamishiwa eneo jipya.`)}
+                          className="min-h-8 rounded-lg border border-border bg-app-bg px-2 text-xs text-text"
+                        >
+                          {zones.map(z => <option key={z.id} value={z.id}>{z.name}</option>)}
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => void act(() => api.updateVendor(vendor.id, { isOpen: !vendor.isOpen }), `${vendor.name}: ${vendor.isOpen ? 'Imefungwa' : 'Wazi'}`)}
+                          className="min-h-8 rounded-full border border-border bg-tint px-2.5 text-[11px] font-bold text-brand-primary"
+                        >
+                          {vendor.isOpen ? 'WAZI' : 'IMEFUNGWA'}
+                        </button>
+                      </div>
+                    ) : u.role === 'DELIVERY_AGENT' && deliveryProf ? (
+                      <span>{deliveryProf.vehicleType} · {deliveryProf.isAvailable ? 'Tayari' : 'Hayupo'} · {u._count.deliveries} safari</span>
+                    ) : u.role === 'REFERRAL_AGENT' && refProf ? (
+                      <span className="font-bold text-brand-primary">Code: {refProf.code} · {refProf.isApproved ? 'Imeidhinishwa' : 'Inasubiri'}</span>
+                    ) : (
+                      <span>{u._count.customerOrders} oda</span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2 border-t border-border pt-2.5">
+                    {refProf && (
+                      <button
+                        type="button"
+                        onClick={() => void act(() => api.setAgentApproval(refProf.id, !refProf.isApproved), `${refProf.code} imesasishwa.`)}
+                        className={`min-h-9 flex-1 rounded-full px-3 text-xs font-bold ${refProf.isApproved ? 'border border-border text-text-secondary' : 'bg-brand-green text-surface'}`}
+                      >
+                        {refProf.isApproved ? 'Sitisha Code' : 'Idhinisha'}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void act(() => api.setUserStatus(u.id, !u.isActive), `${u.fullName} imesasishwa.`)}
+                      className={`min-h-9 flex-1 rounded-full px-3 text-xs font-bold ${u.isActive ? 'border border-error/40 text-error' : 'bg-brand-green text-surface'}`}
+                    >
+                      {u.isActive ? 'Suspend' : 'Restore'}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+
+          {/* Desktop table (>= 768px) */}
+          <div className="hidden overflow-x-auto rounded-2xl border border-border bg-surface shadow-card md:block">
             <table className="w-full min-w-[700px] text-left text-sm">
               <thead className="border-b border-border bg-app-bg text-xs uppercase text-text-muted">
                 <tr>
@@ -425,8 +603,8 @@ export function AdminView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {!users.length && <tr><td colSpan={5} className="px-4 py-6 text-center text-xs text-text-muted">Hakuna watumiaji kwenye kundi hili.</td></tr>}
-                {users.map(u => {
+                {!filteredUsers.length && <tr><td colSpan={5} className="px-4 py-6 text-center text-xs text-text-muted">Hakuna watumiaji kwenye kichujio hiki.</td></tr>}
+                {pagedUsers.items.map(u => {
                   const vendor = u.vendors?.[0];
                   const deliveryProf = u.deliveryAgentProfile;
                   const refProf = u.referralProfile;
@@ -488,6 +666,13 @@ export function AdminView({
               </tbody>
             </table>
           </div>
+          <PaginationControls
+            page={pagedUsers.page}
+            totalPages={pagedUsers.totalPages}
+            totalItems={filteredUsers.length}
+            pageSize={PAGE_SIZE}
+            onPageChange={setUserPage}
+          />
         </div>
       )}
 
@@ -507,9 +692,35 @@ export function AdminView({
             </span>
           </div>
 
-          {!payments.length ? (
-            <div className="rounded-2xl border border-border bg-surface p-8 text-center text-sm text-text-muted shadow-card">Hakuna malipo bado.</div>
-          ) : payments.map(p => (
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2 rounded-full border border-border bg-surface px-3">
+              <Search size={14} className="text-text-muted" aria-hidden="true" />
+              <input
+                type="search"
+                value={paymentSearch}
+                onChange={e => { setPaymentSearch(e.target.value); setPaymentPage(1); }}
+                placeholder="Tafuta oda, mteja, rejeleo…"
+                aria-label="Tafuta malipo"
+                className="min-h-9 w-48 bg-transparent text-xs text-text placeholder:text-text-muted focus:outline-none"
+              />
+            </div>
+            <select
+              aria-label="Chuja hali ya malipo"
+              value={paymentFilter}
+              onChange={e => { setPaymentFilter(e.target.value as 'ALL' | 'UNPAID' | 'PENDING_CONFIRMATION' | 'PAID' | 'REFUNDED'); setPaymentPage(1); }}
+              className="min-h-9 rounded-full border border-border bg-surface px-3 text-xs font-bold text-text"
+            >
+              <option value="ALL">Hali zote</option>
+              <option value="UNPAID">UNPAID</option>
+              <option value="PENDING_CONFIRMATION">PENDING_CONFIRMATION</option>
+              <option value="PAID">PAID</option>
+              <option value="REFUNDED">REFUNDED</option>
+            </select>
+          </div>
+
+          {!filteredPayments.length ? (
+            <div className="rounded-2xl border border-border bg-surface p-8 text-center text-sm text-text-muted shadow-card">Hakuna malipo yanayolingana.</div>
+          ) : pagedPayments.items.map(p => (
             <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-4 shadow-card">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -558,6 +769,13 @@ export function AdminView({
               </div>
             </div>
           ))}
+          <PaginationControls
+            page={pagedPayments.page}
+            totalPages={pagedPayments.totalPages}
+            totalItems={filteredPayments.length}
+            pageSize={PAGE_SIZE}
+            onPageChange={setPaymentPage}
+          />
         </div>
       )}
 
@@ -574,13 +792,69 @@ export function AdminView({
             </div>
           </div>
 
-          <div className="rounded-2xl border border-border bg-surface p-4 shadow-card">
-            <h3 className="mb-3 text-sm font-bold text-text">Mawakala ({agentsData?.agents.length ?? 0})</h3>
-            <div className="overflow-x-auto">
+          <div className="space-y-3 rounded-2xl border border-border bg-surface p-4 shadow-card">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-text">Mawakala ({filteredAgents.length})</h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-2 rounded-full border border-border bg-app-bg px-3">
+                  <Search size={14} className="text-text-muted" aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={agentSearch}
+                    onChange={e => { setAgentSearch(e.target.value); setAgentPage(1); }}
+                    placeholder="Tafuta wakala au code…"
+                    aria-label="Tafuta mawakala"
+                    className="min-h-8 w-40 bg-transparent text-xs text-text placeholder:text-text-muted focus:outline-none"
+                  />
+                </div>
+                <select
+                  aria-label="Chuja hali ya wakala"
+                  value={agentFilter}
+                  onChange={e => { setAgentFilter(e.target.value as 'ALL' | 'APPROVED' | 'PENDING'); setAgentPage(1); }}
+                  className="min-h-8 rounded-full border border-border bg-app-bg px-3 text-xs font-bold text-text"
+                >
+                  <option value="ALL">Wote</option>
+                  <option value="APPROVED">APPROVED</option>
+                  <option value="PENDING">PENDING</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Mobile cards (< 768px) */}
+            <div className="space-y-2.5 md:hidden">
+              {!filteredAgents.length ? (
+                <p className="py-4 text-center text-xs text-text-muted">Hakuna mawakala wanaolingana.</p>
+              ) : pagedAgents.items.map(a => (
+                <article key={a.id} className="space-y-2 rounded-xl border border-border bg-app-bg/60 p-3.5 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate font-bold text-text">{a.user.fullName}</p>
+                      <p className="font-black text-brand-primary">{a.code}</p>
+                    </div>
+                    <StatusPill status={a.isApproved ? 'APPROVED' : 'PENDING'} />
+                  </div>
+                  <div className="flex items-center justify-between text-text-secondary">
+                    <span>Rufaa: <strong className="text-text">{a.referredCount}</strong></span>
+                    <span className="font-bold text-brand-green">{tzs(a.availableTzs)}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void act(() => api.setAgentApproval(a.id, !a.isApproved), `${a.code} imesasishwa.`)}
+                    className={`min-h-9 w-full rounded-full px-3 text-xs font-bold ${a.isApproved ? 'border border-error/40 bg-surface text-error' : 'bg-brand-green text-surface'}`}
+                  >
+                    {a.isApproved ? 'Sitisha' : 'Idhinisha'}
+                  </button>
+                </article>
+              ))}
+            </div>
+
+            {/* Desktop table (>= 768px) */}
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[640px] text-left text-sm">
                 <thead className="border-b border-border text-xs uppercase text-text-muted"><tr><th className="py-2">Wakala</th><th className="py-2">Code</th><th className="py-2">Rufaa</th><th className="py-2">AVAILABLE</th><th className="py-2">Hali</th><th className="py-2 text-right">Hatua</th></tr></thead>
                 <tbody className="divide-y divide-border">
-                  {(agentsData?.agents ?? []).map(a => (
+                  {!filteredAgents.length && <tr><td colSpan={6} className="py-5 text-center text-xs text-text-muted">Hakuna mawakala wanaolingana.</td></tr>}
+                  {pagedAgents.items.map(a => (
                     <tr key={a.id}>
                       <td className="py-2.5 font-bold text-text">{a.user.fullName}</td>
                       <td className="py-2.5 font-black text-brand-primary">{a.code}</td>
@@ -597,6 +871,13 @@ export function AdminView({
                 </tbody>
               </table>
             </div>
+            <PaginationControls
+              page={pagedAgents.page}
+              totalPages={pagedAgents.totalPages}
+              totalItems={filteredAgents.length}
+              pageSize={PAGE_SIZE}
+              onPageChange={setAgentPage}
+            />
           </div>
 
           <div className="space-y-2 rounded-2xl border border-border bg-surface p-4 shadow-card">
@@ -628,13 +909,38 @@ export function AdminView({
             ))}
           </div>
 
-          <div className="space-y-2 rounded-2xl border border-border bg-surface p-4 shadow-card">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-text">Commission Ledger</h3>
-              <button type="button" onClick={exportCommissionsCsv} className="inline-flex min-h-8 items-center gap-1 rounded-full border border-border bg-tint px-3 text-xs font-bold text-brand-primary"><Download size={13} /> CSV</button>
+          <div className="space-y-3 rounded-2xl border border-border bg-surface p-4 shadow-card">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-text">Commission Ledger ({filteredCommissions.length})</h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-2 rounded-full border border-border bg-app-bg px-3">
+                  <Search size={14} className="text-text-muted" aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={commSearch}
+                    onChange={e => { setCommSearch(e.target.value); setCommPage(1); }}
+                    placeholder="Tafuta oda au code…"
+                    aria-label="Tafuta kamisheni"
+                    className="min-h-8 w-36 bg-transparent text-xs text-text placeholder:text-text-muted focus:outline-none"
+                  />
+                </div>
+                <select
+                  aria-label="Chuja hali ya kamisheni"
+                  value={commFilter}
+                  onChange={e => { setCommFilter(e.target.value as 'ALL' | 'PENDING' | 'AVAILABLE' | 'PAID' | 'VOIDED'); setCommPage(1); }}
+                  className="min-h-8 rounded-full border border-border bg-app-bg px-3 text-xs font-bold text-text"
+                >
+                  <option value="ALL">Hali zote</option>
+                  <option value="PENDING">PENDING</option>
+                  <option value="AVAILABLE">AVAILABLE</option>
+                  <option value="PAID">PAID</option>
+                  <option value="VOIDED">VOIDED</option>
+                </select>
+                <button type="button" onClick={exportCommissionsCsv} className="inline-flex min-h-8 items-center gap-1 rounded-full border border-border bg-tint px-3 text-xs font-bold text-brand-primary"><Download size={13} /> CSV</button>
+              </div>
             </div>
-            {!commissions.length && <p className="text-xs text-text-muted">Hakuna kamisheni bado.</p>}
-            {commissions.map(c => (
+            {!filteredCommissions.length && <p className="py-3 text-xs text-text-muted">Hakuna kamisheni zinazolingana.</p>}
+            {pagedCommissions.items.map(c => (
               <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-2 text-xs last:border-0">
                 <div><p className="font-bold text-text">{c.orderRef} · {c.agentCode} · {tzs(c.amountTzs)}</p><p className="text-text-muted">{c.ratePercent}% ya {tzs(c.baseAmountTzs)}{c.voidReason ? ` · Sababu: ${c.voidReason}` : ''}</p></div>
                 <div className="flex items-center gap-2">
@@ -651,6 +957,13 @@ export function AdminView({
                 </div>
               </div>
             ))}
+            <PaginationControls
+              page={pagedCommissions.page}
+              totalPages={pagedCommissions.totalPages}
+              totalItems={filteredCommissions.length}
+              pageSize={PAGE_SIZE}
+              onPageChange={setCommPage}
+            />
           </div>
         </div>
       )}

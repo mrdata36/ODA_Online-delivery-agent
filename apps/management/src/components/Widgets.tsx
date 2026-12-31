@@ -62,6 +62,54 @@ export function exportCsv(filename: string, headers: string[], rows: (string | n
   URL.revokeObjectURL(url);
 }
 
+export function PaginationControls({
+  page,
+  totalPages,
+  totalItems,
+  pageSize,
+  onPageChange,
+}: {
+  page: number;
+  totalPages: number;
+  totalItems: number;
+  pageSize: number;
+  onPageChange: (nextPage: number) => void;
+}) {
+  if (totalItems <= pageSize) return null;
+  const safePage = Math.max(1, Math.min(page, totalPages));
+  const start = (safePage - 1) * pageSize + 1;
+  const end = Math.min(totalItems, safePage * pageSize);
+
+  return (
+    <nav aria-label="Kurasa" className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs">
+      <p className="font-medium text-text-muted">
+        Inaonyesha <strong className="text-text">{start}–{end}</strong> kati ya <strong className="text-text">{totalItems}</strong>
+      </p>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          disabled={safePage <= 1}
+          onClick={() => onPageChange(safePage - 1)}
+          className="min-h-9 rounded-full border border-border bg-surface px-3.5 font-bold text-text-secondary hover:bg-tint disabled:opacity-40"
+        >
+          Nyuma
+        </button>
+        <span className="px-1 font-bold text-text">
+          Ukurasa {safePage} / {totalPages}
+        </span>
+        <button
+          type="button"
+          disabled={safePage >= totalPages}
+          onClick={() => onPageChange(safePage + 1)}
+          className="min-h-9 rounded-full border border-border bg-surface px-3.5 font-bold text-text-secondary hover:bg-tint disabled:opacity-40"
+        >
+          Mbele
+        </button>
+      </div>
+    </nav>
+  );
+}
+
 export function StatusPill({ status }: { status: string }) {
   const good = ['DELIVERED', 'PAID', 'APPROVED', 'AVAILABLE', 'CONVERTED', 'RESOLVED', 'WAZI', 'ONLINE', 'IMEKAMILIKA'].includes(status.toUpperCase());
   const bad = ['CANCELLED', 'REJECTED', 'VOIDED', 'SUSPENDED', 'IMEISHA', 'IMEGHAIRIWA'].includes(status.toUpperCase());
