@@ -357,4 +357,45 @@ describe('Production config and WhatsApp guards', () => {
       fetchSpy.mockRestore();
     }
   });
+
+  it('retries once with en_US when Meta returns template translation missing (132001) on en', async () => {
+    const waEnv = parseEnv({
+      ...baseEnv,
+      WHATSAPP_CLOUD_API_TOKEN: 'meta-token-secret-xyz',
+      WHATSAPP_PHONE_NUMBER_ID: '1587437924442400',
+    });
+    const logger = makeSilentLogger();
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            error: {
+              code: 132001,
+              message: 'Template name does not exist in the translation',
+            },
+          }),
+          { status: 404, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ messages: [{ id: 'wamid.456' }] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+
+    try {
+      await expect(sendWhatsAppCode({ phone: '+255707085680', code: '4821' }, waEnv, logger)).resolves.toBeUndefined();
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+
+      const secondBody = JSON.parse(String(fetchSpy.mock.calls[1]![1]?.body)) as {
+        template: { language: { code: string } };
+      };
+      expect(secondBody.template.language.code).toBe('en_US');
+      expect(logger.warn).toHaveBeenCalledTimes(1);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
 });

@@ -69,8 +69,55 @@ async function postMetaWhatsAppMessage(
 
 function isTemplateButtonMismatch(result: Extract<MetaSendResult, { ok: false }>): boolean {
   if (result.status !== 400) return false;
-  if (result.metaCode === 132000 || result.metaCode === 132018) return true;
+  if (
+    result.metaCode === 132000
+    || result.metaCode === 132018
+    || result.metaCode === 132012
+    || result.metaCode === 131009
+  ) {
+    return true;
+  }
   return /\b(button|param)/i.test(result.metaMessage ?? '');
+}
+
+async function sendOtpTemplate(
+  phone: string,
+  code: string,
+  lang: string,
+  env: Env,
+  logger: Logger,
+): Promise<MetaSendResult> {
+  const buildOtpTemplatePayload = (includeButton: boolean): Record<string, unknown> => ({
+    type: 'template',
+    template: {
+      name: env.WHATSAPP_OTP_TEMPLATE_NAME,
+      language: { code: lang },
+      components: [
+        { type: 'body', parameters: [{ type: 'text', text: code }] },
+        ...(includeButton
+          ? [{ type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: code }] }]
+          : []),
+      ],
+    },
+  });
+
+  let result = await postMetaWhatsAppMessage(phone, buildOtpTemplatePayload(true), env);
+
+  if (!result.ok && isTemplateButtonMismatch(result)) {
+    logger.warn(
+      {
+        status: result.status,
+        metaCode: result.metaCode,
+        metaSubcode: result.metaSubcode,
+        template: env.WHATSAPP_OTP_TEMPLATE_NAME,
+        lang,
+      },
+      'WhatsApp OTP template rejected button parameter; retrying with body-only components',
+    );
+    result = await postMetaWhatsAppMessage(phone, buildOtpTemplatePayload(false), env);
+  }
+
+  return result;
 }
 
 /**
@@ -83,33 +130,22 @@ function isTemplateButtonMismatch(result: Extract<MetaSendResult, { ok: false }>
  */
 export async function sendWhatsAppCode(params: { phone: string; code: string }, env: Env, logger: Logger): Promise<void> {
   if (env.WHATSAPP_CLOUD_API_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID) {
-    const buildOtpTemplatePayload = (includeButton: boolean): Record<string, unknown> => ({
-      type: 'template',
-      template: {
-        name: env.WHATSAPP_OTP_TEMPLATE_NAME,
-        language: { code: env.WHATSAPP_OTP_TEMPLATE_LANG },
-        components: [
-          { type: 'body', parameters: [{ type: 'text', text: params.code }] },
-          ...(includeButton
-            ? [{ type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: params.code }] }]
-            : []),
-        ],
-      },
-    });
+    let usedLang = env.WHATSAPP_OTP_TEMPLATE_LANG;
+    let result = await sendOtpTemplate(params.phone, params.code, usedLang, env, logger);
 
-    let result = await postMetaWhatsAppMessage(params.phone, buildOtpTemplatePayload(true), env);
-
-    if (!result.ok && isTemplateButtonMismatch(result)) {
+    if (!result.ok && result.metaCode === 132001 && env.WHATSAPP_OTP_TEMPLATE_LANG === 'en') {
       logger.warn(
         {
           status: result.status,
           metaCode: result.metaCode,
-          metaSubcode: result.metaSubcode,
           template: env.WHATSAPP_OTP_TEMPLATE_NAME,
+          fromLang: usedLang,
+          toLang: 'en_US',
         },
-        'WhatsApp OTP template rejected button parameter; retrying with body-only components',
+        'WhatsApp OTP template not found in en; retrying with en_US',
       );
-      result = await postMetaWhatsAppMessage(params.phone, buildOtpTemplatePayload(false), env);
+      usedLang = 'en_US';
+      result = await sendOtpTemplate(params.phone, params.code, usedLang, env, logger);
     }
 
     if (!result.ok) {
@@ -120,7 +156,7 @@ export async function sendWhatsAppCode(params: { phone: string; code: string }, 
           metaSubcode: result.metaSubcode,
           metaMessage: result.metaMessage,
           template: env.WHATSAPP_OTP_TEMPLATE_NAME,
-          lang: env.WHATSAPP_OTP_TEMPLATE_LANG,
+          lang: usedLang,
         },
         'Meta WhatsApp OTP delivery failed',
       );
