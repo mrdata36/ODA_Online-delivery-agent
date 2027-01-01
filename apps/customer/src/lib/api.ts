@@ -110,6 +110,7 @@ const authErrors: Record<string, string> = {
   OTP_TOO_SOON: 'Subiri kidogo kabla ya kuomba namba nyingine.',
   OTP_LOCKED: 'Umejaribu namba zisizo sahihi mara nyingi. Omba mpya.',
   OTP_PROVIDER_NOT_CONFIGURED: 'Huduma ya WhatsApp OTP haijasanidiwa bado.',
+  OTP_DELIVERY_FAILED: 'Imeshindikana kutuma namba ya WhatsApp kwa sasa. Jaribu tena au tumia Google / nenosiri.',
   GOOGLE_NOT_CONFIGURED: 'Kuingia kwa Google hakujasanidiwa bado.',
   GOOGLE_TOKEN_INVALID: 'Uthibitisho wa Google si sahihi. Jaribu tena.',
   INSUFFICIENT_BALANCE: 'Kiasi kilichoombwa kinazidi salio lako la AVAILABLE.',
@@ -143,7 +144,8 @@ async function requestUrl<T>(fullPath: string, options: { method?: 'GET' | 'POST
   const result = await response.json().catch(() => null) as Envelope<T> | null;
   if (!response.ok || !result?.success) {
     const code = result && !result.success ? result.error.code : undefined;
-    const message = code ? authErrors[code] : undefined;
+    const fallbackMessage = result && !result.success && result.error.message ? result.error.message : undefined;
+    const message = (code ? authErrors[code] : undefined) ?? fallbackMessage;
     throw new ApiError(message ?? 'Huduma haipatikani kwa sasa. Jaribu tena.', response.status, code);
   }
   return result.data;

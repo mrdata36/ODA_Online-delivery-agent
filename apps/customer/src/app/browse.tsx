@@ -97,7 +97,7 @@ export function Home() {
   const isServer = errorCode === 'INTERNAL_ERROR' || errorStatus >= 500 || !error;
   return <div className="flex min-h-[calc(100dvh-5rem)] flex-col">
     <div
-      className={`fixed left-1/2 top-0 z-40 w-full max-w-[430px] -translate-x-1/2 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] transition-colors duration-200 ${
+      className={`fixed inset-x-0 top-0 z-40 w-full px-4 pt-[max(0.75rem,env(safe-area-inset-top))] transition-colors duration-200 md:left-1/2 md:right-auto md:max-w-[430px] md:-translate-x-1/2 ${
         scrolled
           ? 'border-b border-border/60 bg-surface/95 pb-2.5 shadow-sm shadow-text/5 backdrop-blur-md'
           : 'pointer-events-none pb-2'

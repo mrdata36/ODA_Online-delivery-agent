@@ -39,7 +39,7 @@ function Shell() {
     if (refParam) setPendingRef(refParam);
   }, [refParam, setPendingRef]);
 
-  return <div className="relative mx-auto min-h-screen w-full max-w-[430px] overflow-x-clip bg-background shadow-xl">
+  return <div className="relative min-h-screen w-full overflow-x-clip bg-background md:mx-auto md:max-w-[430px] md:shadow-xl">
     <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-surface focus:p-3">{t('shell.skipToContent')}</a>
     <OfflineBanner />
     {!home && !profile && !fullScreen && <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-border/60 bg-surface px-4 py-2">
@@ -48,8 +48,8 @@ function Shell() {
     </header>}
     <main id="main" className={fullScreen ? '' : home ? 'min-h-screen bg-surface pb-24' : profile ? 'pb-24' : 'px-4 pb-28 pt-4'}><Outlet /></main>
     <span className="sr-only" role="status">{cartFeedback}</span>
-    {toast && <div role="status" className="fixed inset-x-0 bottom-24 z-50 mx-auto w-fit max-w-[390px] rounded-full bg-brand-secondary px-4 py-2.5 text-sm font-bold text-surface shadow-lg shadow-text/30">{toast}</div>}
-    {!fullScreen && <nav aria-label={t('nav.mainAria')} className="fixed bottom-0 left-1/2 z-30 w-full max-w-[430px] -translate-x-1/2 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_-8px] shadow-text/20">
+    {toast && <div role="status" className="fixed inset-x-4 bottom-24 z-50 mx-auto w-fit max-w-[calc(100vw-2rem)] rounded-full bg-brand-secondary px-4 py-2.5 text-sm font-bold text-surface shadow-lg shadow-text/30 md:max-w-[390px]">{toast}</div>}
+    {!fullScreen && <nav aria-label={t('nav.mainAria')} className="fixed bottom-0 inset-x-0 z-30 w-full border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_-8px] shadow-text/20 md:left-1/2 md:right-auto md:max-w-[430px] md:-translate-x-1/2">
       <div className="grid grid-cols-4 gap-1 px-2 py-1.5">
         {navigation.map(({ to, key, isCart, icon: Icon }) => <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `relative flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-bold ${isActive ? 'text-brand-secondary' : 'text-muted hover:bg-background'}`}>
           {({ isActive }) => <>

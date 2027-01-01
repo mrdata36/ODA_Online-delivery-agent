@@ -9,7 +9,7 @@
     scroll-padding-top: 4.5rem;
     scroll-padding-bottom: 6.5rem;
   }
-  body { @apply bg-border font-sans text-text antialiased; }
+  body { @apply bg-background font-sans text-text antialiased md:bg-border; }
   :focus-visible { @apply outline-none ring-2 ring-brand-secondary ring-offset-2 ring-offset-surface; }
   ::selection { @apply bg-brand-primary text-surface; }
   .no-scrollbar { scrollbar-width: none; }

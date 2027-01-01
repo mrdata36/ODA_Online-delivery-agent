@@ -145,7 +145,7 @@ export function PwaUpdatePrompt() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed inset-x-3 bottom-24 z-50 mx-auto max-w-[406px] rounded-2xl border border-brand-secondary/30 bg-surface p-4 shadow-lg shadow-text/15 md:bottom-6"
+      className="fixed inset-x-3 bottom-24 z-50 mx-auto rounded-2xl border border-brand-secondary/30 bg-surface p-4 shadow-lg shadow-text/15 md:bottom-6 md:max-w-[406px]"
     >
       <div className="flex items-start gap-3">
         <span className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl bg-brand-secondary/10 text-brand-secondary">

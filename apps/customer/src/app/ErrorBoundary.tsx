@@ -7,7 +7,7 @@ import { primary, secondary } from './ui';
 function ErrorFallback({ onReset }: { onReset?: () => void }) {
   const { t } = useI18n();
   return (
-    <div className="mx-auto flex min-h-screen w-full max-w-[430px] flex-col items-center justify-center bg-background px-6 py-12 text-center shadow-xl">
+    <div className="flex min-h-screen w-full flex-col items-center justify-center bg-background px-6 py-12 text-center md:mx-auto md:max-w-[430px] md:shadow-xl">
       <div className="w-full space-y-4 rounded-3xl border border-border bg-surface p-6 shadow-md shadow-text/5">
         <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-error/5 text-error">
           <AlertTriangle size={28} aria-hidden="true" />
@@ -58,7 +58,7 @@ export function RouteError() {
   const err = useRouteError();
   const is404 = isRouteErrorResponse(err) && err.status === 404;
   return (
-    <div className="mx-auto flex min-h-screen w-full max-w-[430px] flex-col items-center justify-center bg-background px-6 py-12 text-center shadow-xl">
+    <div className="flex min-h-screen w-full flex-col items-center justify-center bg-background px-6 py-12 text-center md:mx-auto md:max-w-[430px] md:shadow-xl">
       <div className="w-full space-y-4 rounded-3xl border border-border bg-surface p-6 shadow-md shadow-text/5">
         <span className={`mx-auto inline-flex rounded-full px-3 py-1 text-xs font-extrabold ${is404 ? 'bg-brand-secondary text-warning' : 'bg-error/5 text-error'}`}>
           {is404 ? '404' : t('error.badge')}

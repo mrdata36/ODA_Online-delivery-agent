@@ -52,7 +52,8 @@ export async function createApp(db: PrismaClient, env: Env, logger = createLogge
     next();
   });
   app.use(helmet());
-  const allow = new Set(env.CORS_ORIGINS);
+  const CAPACITOR_ORIGINS = ['https://localhost', 'http://localhost', 'capacitor://localhost'];
+  const allow = new Set([...env.CORS_ORIGINS, ...(env.ALLOW_CAPACITOR_ORIGINS ? CAPACITOR_ORIGINS : [])]);
   app.use(cors({
     origin: (origin, callback) => {
       if (!origin || allow.has(origin)) return callback(null, Boolean(origin));

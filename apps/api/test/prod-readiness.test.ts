@@ -63,6 +63,26 @@ describe('CORS Date header exposure', () => {
     expect(res.body.error.code).toBe('ORIGIN_NOT_ALLOWED');
     expect(res.body.error.message).toBe('Huna ruhusa ya kufanya kitendo hiki.');
   });
+
+  it('allows Capacitor native WebView origins by default and blocks them when ALLOW_CAPACITOR_ORIGINS=false', async () => {
+    const db = { $queryRaw: async () => [{ '?column?': 1 }] } as unknown as PrismaClient;
+    const defaultApp = await createApp(db, parseEnv(baseEnv));
+
+    for (const nativeOrigin of ['https://localhost', 'capacitor://localhost']) {
+      const res = await request(defaultApp)
+        .get('/api/health')
+        .set('Origin', nativeOrigin)
+        .expect(200);
+      expect(res.headers['access-control-allow-origin']).toBe(nativeOrigin);
+    }
+
+    const strictApp = await createApp(db, parseEnv({ ...baseEnv, ALLOW_CAPACITOR_ORIGINS: 'false' }));
+    const blocked = await request(strictApp)
+      .get('/api/health')
+      .set('Origin', 'https://localhost')
+      .expect(403);
+    expect(blocked.body.error.code).toBe('ORIGIN_NOT_ALLOWED');
+  });
 });
 
 describe('Production-safe Swahili error responses', () => {

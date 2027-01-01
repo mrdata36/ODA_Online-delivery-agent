@@ -15,6 +15,7 @@ const duration = z.string().regex(/^[1-9]\d*[smhd]?$/, 'Use positive seconds or 
 
 const origins = z.string().transform((value) => value.split(',').map((origin) => origin.trim()).filter(Boolean))
   .refine((values) => values.every((value) => {
+    if (value === 'capacitor://localhost' || value === 'ionic://localhost') return true;
     try {
       const url = new URL(value);
       return ['http:', 'https:'].includes(url.protocol) && url.origin === value;
@@ -32,6 +33,10 @@ const schema = z.object({
   PIN_PEPPER: z.string().min(16, 'PIN_PEPPER must be at least 16 characters').optional(),
   PIN_RESET_PAYOUT_HOLD_HOURS: z.coerce.number().int().min(0).max(168).default(24),
   CORS_ORIGINS: origins.default(''),
+  ALLOW_CAPACITOR_ORIGINS: z.preprocess(
+    (value) => (value === 'false' || value === '0' ? false : value === 'true' || value === '1' ? true : value),
+    z.boolean(),
+  ).default(true),
   BCRYPT_ROUNDS: z.coerce.number().int().min(4).max(15).default(12),
   LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'silent']).default('info'),
   // Number of reverse-proxy hops to trust for X-Forwarded-For (0 = off, 1 = Render/Vercel-style single proxy).
