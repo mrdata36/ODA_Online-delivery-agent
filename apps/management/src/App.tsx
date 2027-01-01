@@ -7,7 +7,6 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEven
 import { MobileNotificationBanner, NotificationsDrawer, useNotifications } from './components/NotificationsCenter';
 import { PasswordInput } from './components/PasswordInput';
 import { OfflineBanner, PwaUpdatePrompt } from './components/SystemBanners';
-import { useShellMode } from './hooks/useShellMode';
 import { LanguageSwitcher, useI18n } from './i18n/LanguageContext';
 import {
   api, clearToken, consumeReturnTo, consumeSessionExpiredNotice, getToken,
@@ -111,7 +110,7 @@ function ManagementGoogleButton({
         <div
           ref={googleBtnRef}
           aria-hidden="true"
-          className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-full opacity-[0.01]"
+          className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-full opacity-0"
         />
       )}
     </div>
@@ -120,7 +119,6 @@ function ManagementGoogleButton({
 
 export default function App() {
   const { t } = useI18n();
-  const { isStandalone, isDesktop } = useShellMode();
   const [route, setRoute] = useState(readRoute);
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(() => !getToken());
@@ -192,16 +190,13 @@ export default function App() {
       .finally(() => setAuthReady(true));
   }, []);
 
-  // Unauthenticated redirect rules: mobile or standalone "/" goes straight to "/login".
+  // Authenticated users visiting /login or ?landing=1 go straight to their dashboard.
   useEffect(() => {
     if (!authReady) return;
-    if (!user && route.pathname === '/' && !route.forceLanding && (!isDesktop || isStandalone)) {
-      navigate('/login', true);
-    }
     if (user && (route.pathname === '/login' || route.forceLanding)) {
       navigate('/', true);
     }
-  }, [authReady, isDesktop, isStandalone, navigate, route.forceLanding, route.pathname, user]);
+  }, [authReady, navigate, route.forceLanding, route.pathname, user]);
 
   const finishLogin = useCallback((profile: User) => {
     if (!allowedRoles.has(profile.role)) {
@@ -270,7 +265,7 @@ export default function App() {
   }
 
   if (!user) {
-    const showLanding = (route.pathname === '/' && isDesktop && !isStandalone) || route.forceLanding;
+    const showLanding = route.pathname === '/' || route.forceLanding;
     if (showLanding) {
       return (
         <>
@@ -290,7 +285,9 @@ export default function App() {
         <div className="grid min-h-screen place-items-center bg-app-bg px-4 py-8">
         <div className="w-full max-w-sm space-y-5 rounded-3xl border border-border bg-surface p-7 shadow-card">
           <div className="flex items-center justify-between gap-3">
-            <img src="/logo.svg" alt="ODA" decoding="async" className="h-11 w-auto shrink-0 object-contain" />
+            <button type="button" onClick={() => navigate('/')} className="inline-flex min-h-11 items-center rounded-xl" aria-label={t('common.goHome')}>
+              <img src="/logo.svg" alt="ODA" decoding="async" className="h-11 w-auto shrink-0 object-contain" />
+            </button>
             <LanguageSwitcher variant="light" />
           </div>
           <div className="space-y-1.5 text-center">
@@ -338,16 +335,13 @@ export default function App() {
             <span className="h-px flex-1 bg-border" />
           </div>
           <ManagementGoogleButton onSuccess={finishLogin} onError={setLoginError} />
-          {!isDesktop && (
-            <button
-              type="button"
-              onClick={() => navigate('/?landing=1')}
-              className="block min-h-11 w-full text-center text-xs font-bold text-brand-primary underline underline-offset-2"
-            >
-              {t('login.viewLanding')}
-            </button>
-          )}
-          <p className="text-center text-[11px] text-text-muted">API: {api.apiUrl}</p>
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className="block min-h-11 w-full text-center text-xs font-bold text-brand-primary underline underline-offset-2"
+          >
+            {t('login.viewLanding')}
+          </button>
         </div>
       </div>
       </>
