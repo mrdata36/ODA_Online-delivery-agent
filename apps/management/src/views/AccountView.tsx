@@ -1,5 +1,6 @@
 import { Camera, Globe, KeyRound, Lock, MessageSquarePlus, Save, UserCircle } from 'lucide-react';
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { PasswordInput } from '../components/PasswordInput';
 import { LanguageSwitcher, useI18n } from '../i18n/LanguageContext';
 import { api, type User } from '../lib/api';
 import { resizeAvatarToBlob, resolveMediaUrl } from '../lib/image';
@@ -230,8 +231,8 @@ export function AccountView({
               <KeyRound size={18} className="text-brand-primary" aria-hidden="true" />
               <h2 className="font-display text-base font-extrabold text-text">{t('account.changePasswordTitle')}</h2>
             </div>
-            <input required type="password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} placeholder={t('account.currentPassword')} className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
-            <input required type="password" minLength={8} value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder={t('account.newPassword')} className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+            <PasswordInput required value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} placeholder={t('account.currentPassword')} className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+            <PasswordInput required minLength={8} value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder={t('account.newPassword')} className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
             <button type="submit" disabled={savingPwd} className="min-h-11 w-full rounded-full border border-brand-primary bg-surface text-xs font-bold text-brand-primary hover:bg-tint disabled:opacity-50">
               {t(savingPwd ? 'account.updatingPassword' : 'account.updatePassword')}
             </button>
@@ -250,37 +251,34 @@ export function AccountView({
             </div>
             <p className="text-xs text-text-muted">{t('account.pinDesc')}</p>
             {hasPin && (
-              <input
-                type="password"
+              <PasswordInput
                 inputMode="numeric"
                 maxLength={4}
                 required
                 value={currentPin}
                 onChange={e => setCurrentPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
                 placeholder={t('account.pinCurrent')}
-                className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-center font-mono text-base font-bold tracking-[0.4em] text-text"
+                className="min-h-11 w-full rounded-xl border border-border bg-app-bg pl-10 text-center font-mono text-base font-bold tracking-[0.4em] text-text"
               />
             )}
             <div className="grid grid-cols-2 gap-2">
-              <input
-                type="password"
+              <PasswordInput
                 inputMode="numeric"
                 maxLength={4}
                 required
                 value={newPin}
                 onChange={e => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
                 placeholder={t('account.pinNew')}
-                className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-center font-mono text-base font-bold tracking-[0.4em] text-text"
+                className="min-h-11 w-full rounded-xl border border-border bg-app-bg pl-10 text-center font-mono text-base font-bold tracking-[0.4em] text-text"
               />
-              <input
-                type="password"
+              <PasswordInput
                 inputMode="numeric"
                 maxLength={4}
                 required
                 value={confirmPin}
                 onChange={e => setConfirmPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
                 placeholder={t('account.pinConfirm')}
-                className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-center font-mono text-base font-bold tracking-[0.4em] text-text"
+                className="min-h-11 w-full rounded-xl border border-border bg-app-bg pl-10 text-center font-mono text-base font-bold tracking-[0.4em] text-text"
               />
             </div>
             <button type="submit" disabled={savingPin} className="min-h-11 w-full rounded-full bg-brand-primary text-xs font-bold text-surface hover:bg-brand-green disabled:opacity-50">

@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { MobileNotificationBanner, NotificationsDrawer, useNotifications } from './components/NotificationsCenter';
+import { PasswordInput } from './components/PasswordInput';
 import { OfflineBanner, PwaUpdatePrompt } from './components/SystemBanners';
 import { useShellMode } from './hooks/useShellMode';
 import { LanguageSwitcher, useI18n } from './i18n/LanguageContext';
@@ -308,9 +309,8 @@ export default function App() {
             </label>
             <label className="block space-y-1 text-xs font-semibold text-text-secondary">
               <span>{t('login.passwordLabel')}</span>
-              <input
+              <PasswordInput
                 name="password"
-                type="password"
                 required
                 className="min-h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text"
               />

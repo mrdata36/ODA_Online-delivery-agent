@@ -1,4 +1,4 @@
-import { ArrowLeft, Delete, Lock } from 'lucide-react';
+import { ArrowLeft, Delete, Eye, EyeOff, Lock } from 'lucide-react';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap';
 import { useI18n } from '../i18n/LanguageContext';
@@ -37,6 +37,7 @@ export function PinPadScreen({
   const [hasPin, setHasPin] = useState<boolean>(initialHasPin ?? true);
   const [mode, setMode] = useState<Mode>(() => (initialHasPin === false ? 'setup' : 'unlock'));
   const [digits, setDigits] = useState('');
+  const [showPin, setShowPin] = useState(false);
   const [firstPin, setFirstPin] = useState('');
   const [otp, setOtp] = useState('');
   const [maskedPhone, setMaskedPhone] = useState(() => maskPhone(phone));
@@ -95,6 +96,7 @@ export function PinPadScreen({
     if (mode === 'setup') {
       setFirstPin(pin);
       setDigits('');
+      setShowPin(false);
       setMode('setup-confirm');
       return;
     }
@@ -124,6 +126,7 @@ export function PinPadScreen({
     if (mode === 'reset-pin') {
       setFirstPin(pin);
       setDigits('');
+      setShowPin(false);
       setMode('reset-confirm');
       return;
     }
@@ -174,6 +177,7 @@ export function PinPadScreen({
       setMaskedPhone(res.maskedPhone);
       setOtp('');
       setDigits('');
+      setShowPin(false);
       setMode('reset-otp');
       setInfo(t('pin.otpSent', { phone: res.maskedPhone }));
     } catch (cause) {
@@ -191,6 +195,7 @@ export function PinPadScreen({
     }
     setError('');
     setDigits('');
+    setShowPin(false);
     setMode('reset-pin');
   }
 
@@ -311,7 +316,11 @@ export function PinPadScreen({
                     }`}
                   >
                     {filled ? (
-                      <span className="size-3.5 rounded-full bg-brand-primary" />
+                      showPin ? (
+                        <span className="font-display text-2xl font-extrabold text-brand-primary">{digits[idx]}</span>
+                      ) : (
+                        <span className="size-3.5 rounded-full bg-brand-primary" />
+                      )
                     ) : active ? (
                       <span className="h-6 w-0.5 animate-pulse rounded-full bg-brand-primary" aria-hidden="true" />
                     ) : null}
@@ -338,7 +347,16 @@ export function PinPadScreen({
                   {n}
                 </button>
               ))}
-              <span aria-hidden="true" />
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setShowPin(v => !v)}
+                aria-pressed={showPin}
+                aria-label={t(showPin ? 'common.hideSecret' : 'common.showSecret')}
+                className="grid min-h-14 place-items-center rounded-2xl text-brand-primary hover:bg-tint disabled:opacity-40"
+              >
+                {showPin ? <EyeOff size={22} aria-hidden="true" /> : <Eye size={22} aria-hidden="true" />}
+              </button>
               <button
                 type="button"
                 disabled={busy}

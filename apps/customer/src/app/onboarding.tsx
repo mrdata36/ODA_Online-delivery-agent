@@ -6,7 +6,7 @@ import { api } from '../lib/api';
 import { googleClientId, loadGoogleGsi } from '../lib/google';
 import type { PaymentMethod } from '../lib/constants';
 import { mobileNetworks, useCustomer, type MobileNetwork } from './state';
-import { ErrorMessage, field, Logo, primary, secondary, teal } from './ui';
+import { ErrorMessage, field, Logo, PasswordInput, primary, secondary, teal } from './ui';
 
 const otpFlowKey = 'oda-otp-flow';
 type OtpFlow = { phone: string; referralCode?: string; next?: string; resendInSeconds: number; requestedAt: number };
@@ -845,7 +845,7 @@ export function PasswordAuth() {
 
         <label className="block space-y-1.5 text-sm font-bold">
           <span>{t('auth.passwordLabel')}</span>
-          <input name="password" type="password" autoComplete={isLogin ? 'current-password' : 'new-password'} required minLength={isLogin ? 1 : 8} maxLength={72} className={`${field} min-h-14 rounded-2xl bg-background`} />
+          <PasswordInput name="password" autoComplete={isLogin ? 'current-password' : 'new-password'} required minLength={isLogin ? 1 : 8} maxLength={72} className={`${field} min-h-14 rounded-2xl bg-background`} />
         </label>
 
         {!isLogin && (

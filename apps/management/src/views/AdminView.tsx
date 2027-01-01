@@ -5,6 +5,7 @@ import {
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ConfirmReasonDialog } from '../components/ConfirmReasonDialog';
 import { OrderAgeBadge } from '../components/OrderAgeBadge';
+import { PasswordInput } from '../components/PasswordInput';
 import { AreaChartCard, EmptyStatePanel, exportCsv, fmtDate, KpiCard, PaginationControls, StatusPill, tzs } from '../components/Widgets';
 import { useI18n } from '../i18n/LanguageContext';
 import {
@@ -1104,7 +1105,7 @@ export function AdminView({
             <input name="fullName" required placeholder="Jina kamili" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
             <input name="phone" required placeholder="+255XXXXXXXXX" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
             <input name="email" type="email" required placeholder="admin2@oda.example" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
-            <input name="password" type="password" required minLength={8} placeholder="Nenosiri" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+            <PasswordInput name="password" required minLength={8} placeholder="Nenosiri" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
             <select name="role" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text"><option value="ADMIN">ADMIN</option><option value="SUPER_ADMIN">SUPER_ADMIN</option></select>
             <button type="submit" className="min-h-11 w-full rounded-full bg-brand-green text-sm font-bold text-surface">Unda Admin</button>
           </form>

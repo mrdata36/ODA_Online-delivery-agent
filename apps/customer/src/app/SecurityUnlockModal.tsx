@@ -1,4 +1,4 @@
-import { ArrowLeft, Delete, Lock } from 'lucide-react';
+import { ArrowLeft, Delete, Eye, EyeOff, Lock } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useI18n } from '../i18n/LanguageContext';
 import { api } from '../lib/api';
@@ -52,6 +52,7 @@ export function SecurityUnlockModal({
   const [hasPin, setHasPin] = useState(true);
   const [mode, setMode] = useState<Mode>('unlock');
   const [digits, setDigits] = useState('');
+  const [showPin, setShowPin] = useState(false);
   const [firstPin, setFirstPin] = useState('');
   const [otp, setOtp] = useState('');
   const [error, setError] = useState('');
@@ -113,6 +114,7 @@ export function SecurityUnlockModal({
     if (mode === 'setup') {
       setFirstPin(pin);
       setDigits('');
+      setShowPin(false);
       setMode('setup-confirm');
       return;
     }
@@ -141,6 +143,7 @@ export function SecurityUnlockModal({
     if (mode === 'reset-pin') {
       setFirstPin(pin);
       setDigits('');
+      setShowPin(false);
       setMode('reset-confirm');
       return;
     }
@@ -190,6 +193,7 @@ export function SecurityUnlockModal({
       setMaskedPhone(res.maskedPhone);
       setOtp('');
       setDigits('');
+      setShowPin(false);
       setMode('reset-otp');
       setInfo(t('pin.otpSent', { phone: res.maskedPhone }));
     } catch (cause) {
@@ -207,6 +211,7 @@ export function SecurityUnlockModal({
     }
     setError('');
     setDigits('');
+    setShowPin(false);
     setMode('reset-pin');
   }
 
@@ -323,7 +328,11 @@ export function SecurityUnlockModal({
                     }`}
                   >
                     {filled ? (
-                      <span className="size-3.5 rounded-full bg-brand-secondary" />
+                      showPin ? (
+                        <span className="text-2xl font-extrabold text-brand-secondary">{digits[idx]}</span>
+                      ) : (
+                        <span className="size-3.5 rounded-full bg-brand-secondary" />
+                      )
                     ) : active ? (
                       <span className="h-6 w-0.5 animate-pulse rounded-full bg-brand-secondary" aria-hidden="true" />
                     ) : null}
@@ -349,7 +358,16 @@ export function SecurityUnlockModal({
                   {n}
                 </button>
               ))}
-              <span aria-hidden="true" />
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setShowPin(v => !v)}
+                aria-pressed={showPin}
+                aria-label={t(showPin ? 'shell.hideSecret' : 'shell.showSecret')}
+                className="grid min-h-14 place-items-center rounded-2xl text-brand-secondary hover:bg-background disabled:opacity-40"
+              >
+                {showPin ? <EyeOff size={22} aria-hidden="true" /> : <Eye size={22} aria-hidden="true" />}
+              </button>
               <button
                 type="button"
                 disabled={busy}

@@ -1,5 +1,5 @@
-import { AlertCircle, ArrowLeft, BadgeCheck, ChefHat, Heart, RotateCw, ShoppingBag, Star, WifiOff } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { AlertCircle, ArrowLeft, BadgeCheck, ChefHat, Eye, EyeOff, Heart, RotateCw, ShoppingBag, Star, WifiOff } from 'lucide-react';
+import { useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useI18n } from '../i18n/LanguageContext';
 import type { Restaurant } from '../lib/constants';
@@ -10,6 +10,33 @@ export const secondary = 'inline-flex min-h-11 items-center justify-center gap-2
 export const teal = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-secondary px-4 py-2 text-sm font-bold text-surface hover:bg-brand-secondary/90';
 export const field = 'w-full min-h-11 rounded-xl border border-border bg-surface px-3 py-2.5 text-base text-text placeholder:text-muted focus:border-brand-secondary';
 export const panel = 'rounded-2xl border border-border/60 bg-surface p-4 shadow-md shadow-text/5';
+
+export function PasswordInput({
+  className = '',
+  ...props
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>) {
+  const { t } = useI18n();
+  const [visible, setVisible] = useState(false);
+
+  return (
+    <div className="relative w-full">
+      <input
+        {...props}
+        type={visible ? 'text' : 'password'}
+        className={`${className} pr-12`}
+      />
+      <button
+        type="button"
+        onClick={() => setVisible(v => !v)}
+        aria-label={t(visible ? 'shell.hideSecret' : 'shell.showSecret')}
+        aria-pressed={visible}
+        className="absolute right-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-xl text-muted transition-colors hover:bg-surface hover:text-brand-secondary"
+      >
+        {visible ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
+      </button>
+    </div>
+  );
+}
 
 export function Logo({ className = 'h-7 w-auto' }: { className?: string }) {
   return <img src="/logo.svg" alt="ODA" decoding="async" className={`${className} shrink-0 object-contain`} />;
