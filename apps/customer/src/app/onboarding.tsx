@@ -171,7 +171,7 @@ function SocialAuthSection({
 
 export function PhoneStep() {
   const { t } = useI18n();
-  const { pendingRef, setPendingRef, showToast } = useCustomer();
+  const { pendingRef, setPendingRef } = useCustomer();
   const [search] = useSearchParams();
   const navigate = useNavigate();
   const queryRef = (search.get('r') ?? '').trim().toUpperCase();
@@ -180,7 +180,6 @@ export function PhoneStep() {
   const [phoneInput, setPhoneInput] = useState('');
   const [showRef, setShowRef] = useState(Boolean(initialRef));
   const [refCode, setRefCode] = useState(initialRef);
-  const [qrOpen, setQrOpen] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -255,24 +254,14 @@ export function PhoneStep() {
         </label>
 
         {!showRef ? (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => setShowRef(true)}
-              className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-brand-secondary"
-            >
-              <Tag size={16} aria-hidden="true" />
-              {t('auth.haveRefCode')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setQrOpen(true)}
-              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background px-3 text-xs font-bold text-brand-secondary hover:bg-border/50"
-            >
-              <QrCode size={16} aria-hidden="true" />
-              {t('auth.scanQrShort')}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowRef(true)}
+            className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-brand-secondary"
+          >
+            <Tag size={16} aria-hidden="true" />
+            {t('auth.haveRefCode')}
+          </button>
         ) : (
           <label className="block space-y-1.5">
             <span className="flex items-center justify-between text-sm font-bold text-text">
@@ -285,41 +274,20 @@ export function PhoneStep() {
                 {t('cart.remove')}
               </button>
             </span>
-            <div className="relative w-full">
-              <input
-                type="text"
-                name="referralCode"
-                value={refCode}
-                onChange={event => setRefCode(event.target.value.toUpperCase())}
-                placeholder={t('auth.refCodePlaceholder')}
-                maxLength={40}
-                className={`${field} min-h-12 rounded-2xl bg-background pr-12 font-bold uppercase tracking-wide`}
-              />
-              <button
-                type="button"
-                onClick={() => setQrOpen(true)}
-                aria-label={t('auth.scanRefQr')}
-                title={t('auth.scanRefQr')}
-                className="absolute right-0.5 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-xl text-brand-secondary transition-colors hover:bg-surface"
-              >
-                <QrCode size={20} aria-hidden="true" />
-              </button>
-            </div>
+            <input
+              type="text"
+              name="referralCode"
+              value={refCode}
+              onChange={event => setRefCode(event.target.value.toUpperCase())}
+              placeholder={t('auth.refCodePlaceholder')}
+              maxLength={40}
+              className={`${field} min-h-12 rounded-2xl bg-background font-bold uppercase tracking-wide`}
+            />
           </label>
         )}
 
         {error && <ErrorMessage text={error} />}
       </form>
-      <ReferralQrScannerModal
-        open={qrOpen}
-        onClose={() => setQrOpen(false)}
-        onDetected={code => {
-          setRefCode(code);
-          setShowRef(true);
-          setPendingRef(code);
-          showToast(t('qr.codeApplied', { code }));
-        }}
-      />
 
       <div className="mt-4">
         <Link
@@ -885,21 +853,31 @@ export function PasswordAuth() {
         {!isLogin && (
           <>
             <p className="text-xs text-muted">{t('auth.passwordHint')}</p>
-            <label className="block space-y-1.5 text-sm font-bold">
-              <span>{t('auth.refOptionalLabel')}</span>
-              <div className="relative w-full">
-                <input name="referralCode" value={refCode} onChange={event => setRefCode(event.target.value.toUpperCase())} placeholder={t('auth.refCodePlaceholder')} maxLength={40} className={`${field} min-h-14 rounded-2xl bg-background pr-12 uppercase`} />
+            <div className="space-y-1.5">
+              <label htmlFor="register-referral-code" className="block text-sm font-bold text-text">
+                {t('auth.refOptionalLabel')}
+              </label>
+              <div className="flex min-h-14 items-center gap-2">
+                <input
+                  id="register-referral-code"
+                  name="referralCode"
+                  value={refCode}
+                  onChange={event => setRefCode(event.target.value.toUpperCase())}
+                  placeholder={t('auth.refCodePlaceholder')}
+                  maxLength={40}
+                  className={`${field} min-h-14 min-w-0 flex-1 rounded-2xl bg-background uppercase`}
+                />
                 <button
                   type="button"
                   onClick={() => setQrOpen(true)}
                   aria-label={t('auth.scanRefQr')}
-                  title={t('auth.scanRefQr')}
-                  className="absolute right-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-xl text-brand-secondary transition-colors hover:bg-surface"
+                  className="inline-flex h-14 shrink-0 items-center gap-1.5 rounded-2xl border border-border bg-background px-3.5 text-sm font-bold text-brand-secondary transition-colors hover:bg-border/50"
                 >
-                  <QrCode size={20} aria-hidden="true" />
+                  <QrCode size={18} aria-hidden="true" />
+                  <span>{t('auth.scanQrShort')}</span>
                 </button>
               </div>
-            </label>
+            </div>
           </>
         )}
 
@@ -909,15 +887,17 @@ export function PasswordAuth() {
           {loading ? t('auth.pleaseWait') : t(isLogin ? 'auth.signIn' : 'auth.signUp')}
         </button>
       </form>
-      <ReferralQrScannerModal
-        open={qrOpen}
-        onClose={() => setQrOpen(false)}
-        onDetected={code => {
-          setRefCode(code);
-          setPendingRef(code);
-          showToast(t('qr.codeApplied', { code }));
-        }}
-      />
+      {!isLogin && (
+        <ReferralQrScannerModal
+          open={qrOpen}
+          onClose={() => setQrOpen(false)}
+          onDetected={code => {
+            setRefCode(code);
+            setPendingRef(code);
+            showToast(t('qr.codeApplied', { code }));
+          }}
+        />
+      )}
 
       <div className="mt-4 space-y-3">
         <SocialAuthSection referralCode={!isLogin ? refCode : undefined} next={next} onError={setError} />
