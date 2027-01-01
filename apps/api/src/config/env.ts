@@ -43,6 +43,9 @@ const schema = z.object({
   WHATSAPP_SENDER_PHONE: z.string().regex(/^\+\d{8,15}$/, 'Use E.164 format, e.g. +255618408568').default('+255618408568'),
   WHATSAPP_CLOUD_API_TOKEN: z.string().min(1).optional(),
   WHATSAPP_PHONE_NUMBER_ID: z.string().min(1).optional(),
+  WHATSAPP_API_VERSION: z.string().regex(/^v\d+\.\d+$/, 'Use Graph API version format, e.g. v21.0').default('v21.0'),
+  WHATSAPP_OTP_TEMPLATE_NAME: z.string().min(1).default('oda_otp'),
+  WHATSAPP_OTP_TEMPLATE_LANG: z.string().min(2).default('en'),
   GOOGLE_CLIENT_ID: z.string().min(1).optional(),
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
 }).superRefine((value, ctx) => {

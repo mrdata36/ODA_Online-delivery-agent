@@ -211,4 +211,130 @@ describe('Production config and WhatsApp guards', () => {
     expect(logger.warn).not.toHaveBeenCalled();
     expect(logger.info).not.toHaveBeenCalled();
   });
+
+  it('sends OTP codes using the oda_otp en template with body and url button parameters', async () => {
+    const waToken = 'meta-token-secret-xyz';
+    const waEnv = parseEnv({
+      ...baseEnv,
+      WHATSAPP_CLOUD_API_TOKEN: waToken,
+      WHATSAPP_PHONE_NUMBER_ID: '1587437924442400',
+    });
+    const logger = makeSilentLogger();
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ messages: [{ id: 'wamid.001' }] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+    try {
+      await sendWhatsAppCode({ phone: '+255707085680', code: '4821' }, waEnv, logger);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+      const [url, init] = fetchSpy.mock.calls[0]!;
+      expect(url).toBe('https://graph.facebook.com/v21.0/1587437924442400/messages');
+      expect(init?.method).toBe('POST');
+      expect(init?.headers).toMatchObject({
+        Authorization: `Bearer ${waToken}`,
+        'Content-Type': 'application/json',
+      });
+
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      expect(body).toEqual({
+        messaging_product: 'whatsapp',
+        to: '255707085680',
+        type: 'template',
+        template: {
+          name: 'oda_otp',
+          language: { code: 'en' },
+          components: [
+            { type: 'body', parameters: [{ type: 'text', text: '4821' }] },
+            { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: '4821' }] },
+          ],
+        },
+      });
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('retries once with body-only components when Meta returns 400 parameter mismatch (132000)', async () => {
+    const waEnv = parseEnv({
+      ...baseEnv,
+      WHATSAPP_CLOUD_API_TOKEN: 'meta-token-secret-xyz',
+      WHATSAPP_PHONE_NUMBER_ID: '1587437924442400',
+    });
+    const logger = makeSilentLogger();
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            error: {
+              code: 132000,
+              message: 'Number of parameters does not match the expected number of params',
+            },
+          }),
+          { status: 400, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ messages: [{ id: 'wamid.123' }] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+
+    try {
+      await expect(sendWhatsAppCode({ phone: '+255707085680', code: '4821' }, waEnv, logger)).resolves.toBeUndefined();
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+
+      const secondBody = JSON.parse(String(fetchSpy.mock.calls[1]![1]?.body)) as {
+        template: { components: unknown[] };
+      };
+      expect(secondBody.template.components).toEqual([
+        { type: 'body', parameters: [{ type: 'text', text: '4821' }] },
+      ]);
+      expect(logger.warn).toHaveBeenCalledTimes(1);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('throws 502 OTP_DELIVERY_FAILED and logs sanitized Meta metadata without leaking OTP or token', async () => {
+    const waToken = 'super-secret-meta-token-999';
+    const otpCode = '7394';
+    const waEnv = parseEnv({
+      ...baseEnv,
+      WHATSAPP_CLOUD_API_TOKEN: waToken,
+      WHATSAPP_PHONE_NUMBER_ID: '1587437924442400',
+    });
+    const logger = makeSilentLogger();
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          error: {
+            code: 190,
+            error_subcode: 463,
+            message: 'Session has expired',
+          },
+        }),
+        { status: 401, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+
+    try {
+      await expect(sendWhatsAppCode({ phone: '+255707085680', code: otpCode }, waEnv, logger)).rejects.toMatchObject({
+        status: 502,
+        code: 'OTP_DELIVERY_FAILED',
+      });
+      expect(logger.error).toHaveBeenCalledTimes(1);
+      const serializedLogs = JSON.stringify(vi.mocked(logger.error).mock.calls);
+      expect(serializedLogs).toContain('"metaCode":190');
+      expect(serializedLogs).not.toContain(otpCode);
+      expect(serializedLogs).not.toContain(waToken);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
 });

@@ -2,46 +2,130 @@ import type { Logger } from 'pino';
 import type { Env } from '../config/env.js';
 import { HttpError } from './http.js';
 
-async function sendMetaWhatsAppMessage(
+type MetaSendResult =
+  | { ok: true }
+  | {
+    ok: false;
+    status: number;
+    metaCode?: number;
+    metaSubcode?: number;
+    metaMessage?: string;
+  };
+
+interface MetaErrorPayload {
+  error?: {
+    code?: unknown;
+    error_subcode?: unknown;
+    message?: unknown;
+  };
+}
+
+async function postMetaWhatsAppMessage(
   toPhone: string,
   payload: Record<string, unknown>,
   env: Env,
-): Promise<void> {
+): Promise<MetaSendResult> {
   const to = toPhone.replace(/^\+/, '');
-  const response = await fetch(`https://graph.facebook.com/v21.0/${env.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${env.WHATSAPP_CLOUD_API_TOKEN}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      messaging_product: 'whatsapp',
-      to,
-      ...payload,
-    }),
-  });
-  if (!response.ok) {
-    throw new HttpError(502, 'OTP_DELIVERY_FAILED', 'Imeshindikana kutuma ujumbe wa WhatsApp.');
+  try {
+    const response = await fetch(
+      `https://graph.facebook.com/${env.WHATSAPP_API_VERSION}/${env.WHATSAPP_PHONE_NUMBER_ID}/messages`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${env.WHATSAPP_CLOUD_API_TOKEN}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          messaging_product: 'whatsapp',
+          to,
+          ...payload,
+        }),
+      },
+    );
+    if (response.ok) {
+      return { ok: true };
+    }
+
+    const body = (await response.json().catch(() => null)) as MetaErrorPayload | null;
+    const metaCode = typeof body?.error?.code === 'number' ? body.error.code : undefined;
+    const metaSubcode = typeof body?.error?.error_subcode === 'number' ? body.error.error_subcode : undefined;
+    const metaMessage = typeof body?.error?.message === 'string' ? body.error.message : undefined;
+
+    return {
+      ok: false,
+      status: response.status,
+      metaCode,
+      metaSubcode,
+      metaMessage,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 0,
+      metaMessage: err instanceof Error ? err.message : String(err),
+    };
   }
+}
+
+function isTemplateButtonMismatch(result: Extract<MetaSendResult, { ok: false }>): boolean {
+  if (result.status !== 400) return false;
+  if (result.metaCode === 132000 || result.metaCode === 132018) return true;
+  return /\b(button|param)/i.test(result.metaMessage ?? '');
 }
 
 /**
  * Delivers a verification code over WhatsApp.
  *
- * Uses Meta WhatsApp Cloud API when WHATSAPP_CLOUD_API_TOKEN and WHATSAPP_PHONE_NUMBER_ID
- * are configured. In production, missing credentials fail closed with 503 and NEVER log the OTP.
+ * Uses Meta WhatsApp Cloud API Authentication template (default: `oda_otp`, lang `en`)
+ * when WHATSAPP_CLOUD_API_TOKEN and WHATSAPP_PHONE_NUMBER_ID are configured.
+ * In production, missing credentials fail closed with 503 and NEVER log the OTP.
  * Non-production environments fall back to logging the code with `[DEV WHATSAPP OTP]`.
  */
 export async function sendWhatsAppCode(params: { phone: string; code: string }, env: Env, logger: Logger): Promise<void> {
   if (env.WHATSAPP_CLOUD_API_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID) {
-    await sendMetaWhatsAppMessage(
-      params.phone,
-      {
-        type: 'text',
-        text: { body: `${params.code} ni namba yako ya uthibitisho ya ODA.` },
+    const buildOtpTemplatePayload = (includeButton: boolean): Record<string, unknown> => ({
+      type: 'template',
+      template: {
+        name: env.WHATSAPP_OTP_TEMPLATE_NAME,
+        language: { code: env.WHATSAPP_OTP_TEMPLATE_LANG },
+        components: [
+          { type: 'body', parameters: [{ type: 'text', text: params.code }] },
+          ...(includeButton
+            ? [{ type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: params.code }] }]
+            : []),
+        ],
       },
-      env,
-    );
+    });
+
+    let result = await postMetaWhatsAppMessage(params.phone, buildOtpTemplatePayload(true), env);
+
+    if (!result.ok && isTemplateButtonMismatch(result)) {
+      logger.warn(
+        {
+          status: result.status,
+          metaCode: result.metaCode,
+          metaSubcode: result.metaSubcode,
+          template: env.WHATSAPP_OTP_TEMPLATE_NAME,
+        },
+        'WhatsApp OTP template rejected button parameter; retrying with body-only components',
+      );
+      result = await postMetaWhatsAppMessage(params.phone, buildOtpTemplatePayload(false), env);
+    }
+
+    if (!result.ok) {
+      logger.error(
+        {
+          status: result.status,
+          metaCode: result.metaCode,
+          metaSubcode: result.metaSubcode,
+          metaMessage: result.metaMessage,
+          template: env.WHATSAPP_OTP_TEMPLATE_NAME,
+          lang: env.WHATSAPP_OTP_TEMPLATE_LANG,
+        },
+        'Meta WhatsApp OTP delivery failed',
+      );
+      throw new HttpError(502, 'OTP_DELIVERY_FAILED', 'Imeshindikana kutuma ujumbe wa WhatsApp.');
+    }
     return;
   }
 
@@ -67,15 +151,18 @@ export async function sendWhatsAppSecurityNotice(
   if (!env.WHATSAPP_CLOUD_API_TOKEN || !env.WHATSAPP_PHONE_NUMBER_ID) {
     return;
   }
-  try {
-    await sendMetaWhatsAppMessage(
-      params.phone,
-      { type: 'text', text: { body: params.message } },
-      env,
-    );
-  } catch (err) {
+  const result = await postMetaWhatsAppMessage(
+    params.phone,
+    { type: 'text', text: { body: params.message } },
+    env,
+  );
+  if (!result.ok) {
     logger.warn(
-      { err: err instanceof Error ? err.message : String(err) },
+      {
+        status: result.status,
+        metaCode: result.metaCode,
+        metaMessage: result.metaMessage,
+      },
       'Failed to send WhatsApp security notice',
     );
   }
