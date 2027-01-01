@@ -1,4 +1,4 @@
-import { ArrowLeft, Banknote, Check, ChevronRight, Lock, MapPin, MessageCircle, ShieldCheck, Smartphone, Tag, X } from 'lucide-react';
+import { ArrowLeft, Banknote, Check, ChevronRight, Lock, MapPin, MessageCircle, QrCode, ShieldCheck, Smartphone, Tag, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useI18n } from '../i18n/LanguageContext';
@@ -7,6 +7,7 @@ import { googleClientId, loadGoogleGsi } from '../lib/google';
 import type { PaymentMethod } from '../lib/constants';
 import { mobileNetworks, useCustomer, type MobileNetwork } from './state';
 import { ErrorMessage, field, Logo, PasswordInput, primary, secondary, teal } from './ui';
+import { ReferralQrScannerModal } from './ReferralQrScannerModal';
 
 const otpFlowKey = 'oda-otp-flow';
 type OtpFlow = { phone: string; referralCode?: string; next?: string; resendInSeconds: number; requestedAt: number };
@@ -170,7 +171,7 @@ function SocialAuthSection({
 
 export function PhoneStep() {
   const { t } = useI18n();
-  const { pendingRef, setPendingRef } = useCustomer();
+  const { pendingRef, setPendingRef, showToast } = useCustomer();
   const [search] = useSearchParams();
   const navigate = useNavigate();
   const queryRef = (search.get('r') ?? '').trim().toUpperCase();
@@ -179,6 +180,7 @@ export function PhoneStep() {
   const [phoneInput, setPhoneInput] = useState('');
   const [showRef, setShowRef] = useState(Boolean(initialRef));
   const [refCode, setRefCode] = useState(initialRef);
+  const [qrOpen, setQrOpen] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -253,14 +255,24 @@ export function PhoneStep() {
         </label>
 
         {!showRef ? (
-          <button
-            type="button"
-            onClick={() => setShowRef(true)}
-            className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-brand-secondary"
-          >
-            <Tag size={16} aria-hidden="true" />
-            {t('auth.haveRefCode')}
-          </button>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setShowRef(true)}
+              className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-brand-secondary"
+            >
+              <Tag size={16} aria-hidden="true" />
+              {t('auth.haveRefCode')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setQrOpen(true)}
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background px-3 text-xs font-bold text-brand-secondary hover:bg-border/50"
+            >
+              <QrCode size={16} aria-hidden="true" />
+              {t('auth.scanQrShort')}
+            </button>
+          </div>
         ) : (
           <label className="block space-y-1.5">
             <span className="flex items-center justify-between text-sm font-bold text-text">
@@ -273,20 +285,41 @@ export function PhoneStep() {
                 {t('cart.remove')}
               </button>
             </span>
-            <input
-              type="text"
-              name="referralCode"
-              value={refCode}
-              onChange={event => setRefCode(event.target.value.toUpperCase())}
-              placeholder={t('auth.refCodePlaceholder')}
-              maxLength={40}
-              className={`${field} min-h-12 rounded-2xl bg-background font-bold uppercase tracking-wide`}
-            />
+            <div className="relative w-full">
+              <input
+                type="text"
+                name="referralCode"
+                value={refCode}
+                onChange={event => setRefCode(event.target.value.toUpperCase())}
+                placeholder={t('auth.refCodePlaceholder')}
+                maxLength={40}
+                className={`${field} min-h-12 rounded-2xl bg-background pr-12 font-bold uppercase tracking-wide`}
+              />
+              <button
+                type="button"
+                onClick={() => setQrOpen(true)}
+                aria-label={t('auth.scanRefQr')}
+                title={t('auth.scanRefQr')}
+                className="absolute right-0.5 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-xl text-brand-secondary transition-colors hover:bg-surface"
+              >
+                <QrCode size={20} aria-hidden="true" />
+              </button>
+            </div>
           </label>
         )}
 
         {error && <ErrorMessage text={error} />}
       </form>
+      <ReferralQrScannerModal
+        open={qrOpen}
+        onClose={() => setQrOpen(false)}
+        onDetected={code => {
+          setRefCode(code);
+          setShowRef(true);
+          setPendingRef(code);
+          showToast(t('qr.codeApplied', { code }));
+        }}
+      />
 
       <div className="mt-4">
         <Link
@@ -748,13 +781,14 @@ export function PermissionsStep() {
 
 export function PasswordAuth() {
   const { t } = useI18n();
-  const { acceptUser, pendingRef, setPendingRef } = useCustomer();
+  const { acceptUser, pendingRef, setPendingRef, showToast } = useCustomer();
   const [search] = useSearchParams();
   const navigate = useNavigate();
   const isLogin = search.get('mode') === 'login';
   const queryRef = (search.get('r') ?? '').trim().toUpperCase();
   const next = search.get('next');
   const [refCode, setRefCode] = useState(queryRef || pendingRef);
+  const [qrOpen, setQrOpen] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -853,7 +887,18 @@ export function PasswordAuth() {
             <p className="text-xs text-muted">{t('auth.passwordHint')}</p>
             <label className="block space-y-1.5 text-sm font-bold">
               <span>{t('auth.refOptionalLabel')}</span>
-              <input name="referralCode" value={refCode} onChange={event => setRefCode(event.target.value.toUpperCase())} placeholder={t('auth.refCodePlaceholder')} maxLength={40} className={`${field} min-h-14 rounded-2xl bg-background uppercase`} />
+              <div className="relative w-full">
+                <input name="referralCode" value={refCode} onChange={event => setRefCode(event.target.value.toUpperCase())} placeholder={t('auth.refCodePlaceholder')} maxLength={40} className={`${field} min-h-14 rounded-2xl bg-background pr-12 uppercase`} />
+                <button
+                  type="button"
+                  onClick={() => setQrOpen(true)}
+                  aria-label={t('auth.scanRefQr')}
+                  title={t('auth.scanRefQr')}
+                  className="absolute right-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-xl text-brand-secondary transition-colors hover:bg-surface"
+                >
+                  <QrCode size={20} aria-hidden="true" />
+                </button>
+              </div>
             </label>
           </>
         )}
@@ -864,6 +909,15 @@ export function PasswordAuth() {
           {loading ? t('auth.pleaseWait') : t(isLogin ? 'auth.signIn' : 'auth.signUp')}
         </button>
       </form>
+      <ReferralQrScannerModal
+        open={qrOpen}
+        onClose={() => setQrOpen(false)}
+        onDetected={code => {
+          setRefCode(code);
+          setPendingRef(code);
+          showToast(t('qr.codeApplied', { code }));
+        }}
+      />
 
       <div className="mt-4 space-y-3">
         <SocialAuthSection referralCode={!isLogin ? refCode : undefined} next={next} onError={setError} />
