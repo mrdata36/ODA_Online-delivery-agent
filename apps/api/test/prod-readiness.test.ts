@@ -262,6 +262,7 @@ describe('Production config and WhatsApp guards', () => {
       const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
       expect(body).toEqual({
         messaging_product: 'whatsapp',
+        recipient_type: 'individual',
         to: '255707085680',
         type: 'template',
         template: {
@@ -353,6 +354,32 @@ describe('Production config and WhatsApp guards', () => {
       expect(serializedLogs).toContain('"metaCode":190');
       expect(serializedLogs).not.toContain(otpCode);
       expect(serializedLogs).not.toContain(waToken);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('does not retry a generic Meta invalid-parameter error without the required authentication button', async () => {
+    const waEnv = parseEnv({
+      ...baseEnv,
+      WHATSAPP_CLOUD_API_TOKEN: 'meta-token-secret-xyz',
+      WHATSAPP_PHONE_NUMBER_ID: '1587437924442400',
+    });
+    const logger = makeSilentLogger();
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({ error: { code: 100, message: '(#100) Invalid parameter' } }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+
+    try {
+      await expect(sendWhatsAppCode({ phone: '+255707085680', code: '4821' }, waEnv, logger)).rejects.toMatchObject({
+        status: 502,
+        code: 'OTP_DELIVERY_FAILED',
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(logger.warn).not.toHaveBeenCalled();
     } finally {
       fetchSpy.mockRestore();
     }

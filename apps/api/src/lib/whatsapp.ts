@@ -37,6 +37,7 @@ async function postMetaWhatsAppMessage(
         },
         body: JSON.stringify({
           messaging_product: 'whatsapp',
+          recipient_type: 'individual',
           to,
           ...payload,
         }),
@@ -77,7 +78,7 @@ function isTemplateButtonMismatch(result: Extract<MetaSendResult, { ok: false }>
   ) {
     return true;
   }
-  return /\b(button|param)/i.test(result.metaMessage ?? '');
+  return /\bbutton\b/i.test(result.metaMessage ?? '');
 }
 
 async function sendOtpTemplate(
