@@ -10,6 +10,7 @@ type MetaSendResult =
     metaCode?: number;
     metaSubcode?: number;
     metaMessage?: string;
+    metaDetails?: string;
   };
 
 interface MetaErrorPayload {
@@ -17,6 +18,9 @@ interface MetaErrorPayload {
     code?: unknown;
     error_subcode?: unknown;
     message?: unknown;
+    error_data?: {
+      details?: unknown;
+    };
   };
 }
 
@@ -51,6 +55,9 @@ async function postMetaWhatsAppMessage(
     const metaCode = typeof body?.error?.code === 'number' ? body.error.code : undefined;
     const metaSubcode = typeof body?.error?.error_subcode === 'number' ? body.error.error_subcode : undefined;
     const metaMessage = typeof body?.error?.message === 'string' ? body.error.message : undefined;
+    const metaDetails = typeof body?.error?.error_data?.details === 'string'
+      ? body.error.error_data.details.replace(/\d+/g, '[redacted]')
+      : undefined;
 
     return {
       ok: false,
@@ -58,6 +65,7 @@ async function postMetaWhatsAppMessage(
       metaCode,
       metaSubcode,
       metaMessage,
+      metaDetails,
     };
   } catch (err) {
     return {
@@ -156,6 +164,7 @@ export async function sendWhatsAppCode(params: { phone: string; code: string }, 
           metaCode: result.metaCode,
           metaSubcode: result.metaSubcode,
           metaMessage: result.metaMessage,
+          metaDetails: result.metaDetails,
           template: env.WHATSAPP_OTP_TEMPLATE_NAME,
           lang: usedLang,
         },

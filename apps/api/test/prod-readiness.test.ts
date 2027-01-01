@@ -368,7 +368,13 @@ describe('Production config and WhatsApp guards', () => {
     const logger = makeSilentLogger();
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
       new Response(
-        JSON.stringify({ error: { code: 100, message: '(#100) Invalid parameter' } }),
+        JSON.stringify({
+          error: {
+            code: 100,
+            message: '(#100) Invalid parameter',
+            error_data: { details: 'Phone 255707085680 with code 4821 has an invalid parameter' },
+          },
+        }),
         { status: 400, headers: { 'Content-Type': 'application/json' } },
       ),
     );
@@ -380,6 +386,11 @@ describe('Production config and WhatsApp guards', () => {
       });
       expect(fetchSpy).toHaveBeenCalledTimes(1);
       expect(logger.warn).not.toHaveBeenCalled();
+      const serializedLogs = JSON.stringify(vi.mocked(logger.error).mock.calls);
+      expect(serializedLogs).toContain('has an invalid parameter');
+      expect(serializedLogs).toContain('[redacted]');
+      expect(serializedLogs).not.toContain('255707085680');
+      expect(serializedLogs).not.toContain('4821');
     } finally {
       fetchSpy.mockRestore();
     }
