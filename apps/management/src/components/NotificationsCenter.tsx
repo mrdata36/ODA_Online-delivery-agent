@@ -56,12 +56,14 @@ const SYSTEM_ANNOUNCEMENT: NotificationItem = {
   timestamp: new Date().toISOString(),
 };
 
-export function useNotifications(user: User) {
+export function useNotifications(user: User, onAccountSuspended?: (message: string) => void) {
   const [items, setItems] = useState<NotificationItem[]>([SYSTEM_ANNOUNCEMENT]);
   const [readIds, setReadIds] = useState<string[]>(() => readStoredIds());
   const [banner, setBanner] = useState<NotificationItem | null>(null);
   const seenIdsRef = useRef<Set<string>>(new Set());
   const initialLoadedRef = useRef(false);
+  const suspendedCbRef = useRef(onAccountSuspended);
+  suspendedCbRef.current = onAccountSuspended;
 
   const load = useCallback(async () => {
     const collected: NotificationItem[] = [];
@@ -183,7 +185,32 @@ export function useNotifications(user: User) {
     if (token && typeof EventSource !== 'undefined') {
       try {
         es = new EventSource(`${api.apiUrl}/api/events/stream?token=${encodeURIComponent(token)}`);
-        es.addEventListener('update', () => {
+        es.addEventListener('update', evt => {
+          try {
+            const payload = JSON.parse(String((evt as MessageEvent).data ?? '{}')) as {
+              type?: string;
+              title?: string;
+              message?: string;
+              at?: string;
+            };
+            if (payload.type === 'account.suspended') {
+              suspendedCbRef.current?.(payload.message || 'Akaunti yako imesitishwa na Admin. Tafadhali wasiliana na timu ya msaada.');
+              return;
+            }
+            if (payload.type === 'announcement.created' && payload.title) {
+              const liveItem: NotificationItem = {
+                id: `live-ann-${payload.at ?? Date.now()}`,
+                title: payload.title,
+                message: payload.message ?? '',
+                category: 'announcement',
+                timestamp: payload.at ?? new Date().toISOString(),
+              };
+              setBanner(liveItem);
+              playNotificationChime();
+            }
+          } catch {
+            /* ignore malformed SSE payload */
+          }
           void load();
         });
       } catch {

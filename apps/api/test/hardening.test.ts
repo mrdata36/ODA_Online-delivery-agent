@@ -130,13 +130,20 @@ describe('StorageProvider: local avatar upload', () => {
       { status: 200, headers: { 'Content-Type': 'application/json' } },
     ));
     const storage = createCloudinaryStorage(
-      { cloudName: ' oda-cloud ', apiKey: ' key-123 ', apiSecret: ` ${secret} ` },
+      { cloudName: ' "oda-cloud" ', apiKey: ' "key-123" ', apiSecret: ` "${secret}" ` },
       okFetch,
       logger,
     );
     const url = await storage.upload({ buffer: PNG, ext: '.png', folder: 'avatars', prefix: 'user-1' });
     expect(url).toBe('https://res.cloudinary.com/oda-cloud/image/upload/v1/oda/avatars/test.png');
     expect(okFetch.mock.calls[0]?.[0]).toBe('https://api.cloudinary.com/v1_1/oda-cloud/image/upload');
+    const sentForm = okFetch.mock.calls[0]?.[1]?.body as FormData;
+    expect(sentForm.get('api_key')).toBe('key-123');
+    const expectedSig = (await import('node:crypto'))
+      .createHash('sha1')
+      .update(`folder=${sentForm.get('folder')}&public_id=${sentForm.get('public_id')}&timestamp=${sentForm.get('timestamp')}${secret}`)
+      .digest('hex');
+    expect(sentForm.get('signature')).toBe(expectedSig);
 
     const errFetch = vi.fn<typeof fetch>(async () => new Response(
       JSON.stringify({ error: { message: 'Invalid Signature' } }),

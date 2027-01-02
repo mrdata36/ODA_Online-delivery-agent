@@ -623,7 +623,7 @@ export function AdminView({
                 <input name="fullName" required minLength={2} placeholder="Jina kamili" className="min-h-11 rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
                 <input name="phone" required placeholder="+2557XXXXXXXX" className="min-h-11 rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
                 <input name="email" type="email" placeholder="Barua pepe (hiari)" className="min-h-11 rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
-                <PasswordInput name="password" required minLength={8} placeholder="Nenosiri (angalau 8)" className="min-h-11 rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+                <PasswordInput name="password" required minLength={8} placeholder="Nenosiri (angalau herufi 8)" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
                 <select
                   aria-label="Chagua role"
                   value={newUserRole}
@@ -685,7 +685,7 @@ export function AdminView({
                   <option value="ADMIN">ADMIN</option>
                   {isSuper && <option value="SUPER_ADMIN">SUPER_ADMIN</option>}
                 </select>
-                <PasswordInput name="password" minLength={8} placeholder="Nenosiri jipya (hiari)" className="min-h-11 rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+                <PasswordInput name="password" minLength={8} placeholder="Nenosiri jipya (hiari)" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
                 <label className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-text-secondary">
                   <input type="checkbox" name="isActive" defaultChecked={editingUser.isActive} className="size-4 accent-brand-primary" />
                   <span>Akaunti Hai (Active)</span>

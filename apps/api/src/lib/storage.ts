@@ -78,9 +78,9 @@ export function createCloudinaryStorage(
   fetchImpl: typeof fetch = fetch,
   logger?: Logger,
 ): StorageProvider {
-  const cloudName = cfg.cloudName.trim();
-  const apiKey = cfg.apiKey.trim();
-  const apiSecret = cfg.apiSecret.trim();
+  const cloudName = cfg.cloudName.trim().replace(/^['"]+|['"]+$/g, '');
+  const apiKey = cfg.apiKey.trim().replace(/^['"]+|['"]+$/g, '');
+  const apiSecret = cfg.apiSecret.trim().replace(/^['"]+|['"]+$/g, '');
   const base = `https://api.cloudinary.com/v1_1/${cloudName}/image`;
   const urlPattern = new RegExp(`^https://res\\.cloudinary\\.com/${cloudName}/image/upload/(?:v\\d+/)?(.+)\\.[a-z0-9]+$`, 'i');
   return {
@@ -117,6 +117,8 @@ export function createCloudinaryStorage(
             status: response.status,
             cloudName,
             folder,
+            apiKeyLen: apiKey.length,
+            apiSecretLen: apiSecret.length,
             cloudinaryError,
           },
           'Cloudinary image upload failed',

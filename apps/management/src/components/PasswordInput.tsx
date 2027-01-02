@@ -14,7 +14,7 @@ export function PasswordInput({
       <input
         {...props}
         type={visible ? 'text' : 'password'}
-        className={`${className} pr-11`}
+        className={`w-full ${className} pr-11`}
       />
       <button
         type="button"

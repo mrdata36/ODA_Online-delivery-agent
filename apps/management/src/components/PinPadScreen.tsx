@@ -278,7 +278,7 @@ export function PinPadScreen({
               }}
               placeholder="000000"
               aria-label={t('pin.otpAria')}
-              className="min-h-14 w-full rounded-2xl border-2 border-brand-primary bg-app-bg text-center font-mono text-2xl font-black tracking-[0.45em] text-text focus:outline-none focus:ring-2 focus:ring-brand-primary/25"
+              className="min-h-14 w-full rounded-2xl border-2 border-brand-primary bg-app-bg text-center font-mono text-2xl font-black tracking-[0.45em] text-text placeholder:font-sans placeholder:text-sm placeholder:font-normal placeholder:tracking-normal focus:outline-none focus:ring-2 focus:ring-brand-primary/25"
             />
             <button
               type="submit"

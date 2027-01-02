@@ -285,6 +285,29 @@ export function adminPlatformRoutes(db: PrismaClient, env: Env) {
       return next;
     });
     await writeAudit(req.user!, isActive ? 'RESTORE_USER' : 'SUSPEND_USER', 'User', targetId, `${updated.fullName} (${updated.role})`);
+    if (!isActive) {
+      await db.userNotification.create({
+        data: {
+          userId: targetId,
+          title: 'Akaunti Imesitishwa',
+          message: 'Akaunti yako imesitishwa na Admin. Tafadhali wasiliana na timu ya msaada kwa maelezo zaidi.',
+          category: 'alert',
+        },
+      }).catch(() => undefined);
+      emitOrderEvent({
+        type: 'account.suspended',
+        targetUserId: targetId,
+        title: 'Akaunti Imesitishwa',
+        message: 'Akaunti yako imesitishwa na Admin. Tafadhali wasiliana na timu ya msaada kwa maelezo zaidi.',
+      });
+    } else {
+      emitOrderEvent({
+        type: 'account.restored',
+        targetUserId: targetId,
+        title: 'Akaunti Imerudishwa',
+        message: 'Akaunti yako sasa iko hai tena.',
+      });
+    }
     send(res, updated);
   }));
 
@@ -344,7 +367,7 @@ export function adminPlatformRoutes(db: PrismaClient, env: Env) {
             ...(body.email !== undefined ? { email: body.email } : {}),
             ...(body.role !== undefined ? { role: body.role } : {}),
             ...(body.isActive !== undefined ? { isActive: body.isActive } : {}),
-            ...(passwordHash ? { passwordHash, tokenVersion: { increment: 1 } } : {}),
+            ...(passwordHash || body.isActive === false ? { ...(passwordHash ? { passwordHash } : {}), tokenVersion: { increment: 1 } } : {}),
           },
           select: { id: true, fullName: true, phone: true, email: true, role: true, isActive: true },
         });
@@ -352,6 +375,14 @@ export function adminPlatformRoutes(db: PrismaClient, env: Env) {
         return user;
       });
       await writeAudit(req.user!, 'UPDATE_USER', 'User', targetId, `${updated.fullName} (${updated.role})`);
+      if (body.isActive === false) {
+        emitOrderEvent({
+          type: 'account.suspended',
+          targetUserId: targetId,
+          title: 'Akaunti Imesitishwa',
+          message: 'Akaunti yako imesitishwa na Admin. Tafadhali wasiliana na timu ya msaada kwa maelezo zaidi.',
+        });
+      }
       send(res, updated);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
@@ -374,11 +405,23 @@ export function adminPlatformRoutes(db: PrismaClient, env: Env) {
     try {
       await db.user.delete({ where: { id: targetId } });
       await writeAudit(req.user!, 'DELETE_USER', 'User', targetId, `${existing.fullName} (${existing.role})`);
+      emitOrderEvent({
+        type: 'account.suspended',
+        targetUserId: targetId,
+        title: 'Akaunti Imeondolewa',
+        message: 'Akaunti yako imeondolewa na Admin. Wasiliana na timu ya msaada ikiwa una swali.',
+      });
       send(res, { id: targetId, deleted: true });
     } catch {
       // If user has historical orders/commissions/referrals, safely deactivate & revoke sessions instead.
       await db.user.update({ where: { id: targetId }, data: { isActive: false, tokenVersion: { increment: 1 } } });
       await writeAudit(req.user!, 'DEACTIVATE_USER', 'User', targetId, `${existing.fullName} (${existing.role}) — history preserved`);
+      emitOrderEvent({
+        type: 'account.suspended',
+        targetUserId: targetId,
+        title: 'Akaunti Imesitishwa',
+        message: 'Akaunti yako imesitishwa na Admin. Tafadhali wasiliana na timu ya msaada kwa maelezo zaidi.',
+      });
       send(res, { id: targetId, deleted: false, deactivated: true });
     }
   }));
@@ -524,7 +567,12 @@ export function adminPlatformRoutes(db: PrismaClient, env: Env) {
         })),
       });
     }
-    emitOrderEvent({ type: 'ticket.created', title: body.title, message: body.message });
+    emitOrderEvent({
+      type: 'announcement.created',
+      targetRole: body.targetRole,
+      title: body.title,
+      message: body.message,
+    });
     await writeAudit(req.user!, 'CREATE_ANNOUNCEMENT', 'Announcement', row.id, `${body.title} -> ${body.targetRole} (${recipients.length})`);
     send(res, {
       id: row.id,
@@ -630,7 +678,13 @@ export function adminPlatformRoutes(db: PrismaClient, env: Env) {
     const alert = await db.leakageAlert.findUnique({ where: { id } });
     if (!alert) throw new HttpError(404, 'ALERT_NOT_FOUND', 'Tahadhari haikupatikana.');
     if (body.action === 'SUSPEND') {
-      await db.user.update({ where: { id: alert.actorId }, data: { isActive: false } });
+      await db.user.update({ where: { id: alert.actorId }, data: { isActive: false, tokenVersion: { increment: 1 } } });
+      emitOrderEvent({
+        type: 'account.suspended',
+        targetUserId: alert.actorId,
+        title: 'Akaunti Imesitishwa',
+        message: body.note || 'Akaunti yako imesitishwa kwa sababu ya tahadhari ya usalama. Wasiliana na timu ya msaada.',
+      });
     }
     await writeAudit(req.user!, `LEAKAGE_${body.action}`, 'LeakageAlert', id, body.note ?? `${alert.source}: ${alert.matchedPattern}`);
     send(res, { id, action: body.action, actorId: alert.actorId });

@@ -12,6 +12,7 @@ let isRedirecting = false;
 type AuthHandlers = {
   onUnauthorized?: () => void;
   onForbidden?: (message: string) => void;
+  onAccountSuspended?: (message: string) => void;
   getCurrentTab?: () => string;
 };
 let authHandlers: AuthHandlers = {};
@@ -52,7 +53,7 @@ function isAuthExempt(path: string): boolean {
   return AUTH_EXEMPT_PREFIXES.some(prefix => path.startsWith(prefix));
 }
 
-function handleAuthStatus(path: string, status: number, serverMessage?: string) {
+function handleAuthStatus(path: string, status: number, serverMessage?: string, code?: string) {
   if (status === 401) {
     if (isAuthExempt(path)) return;
     if (typeof window !== 'undefined' && window.location.pathname === '/login') return;
@@ -73,6 +74,12 @@ function handleAuthStatus(path: string, status: number, serverMessage?: string) 
     return;
   }
   if (status === 403 && !isAuthExempt(path)) {
+    if (code === 'ACCOUNT_INACTIVE') {
+      const msg = serverMessage || 'Akaunti yako imesitishwa kwa sasa.';
+      clearToken();
+      authHandlers.onAccountSuspended?.(msg);
+      return;
+    }
     const msg = serverMessage ? `Huna ruhusa: ${serverMessage}` : 'Huna ruhusa ya kufanya hatua hii.';
     authHandlers.onForbidden?.(msg);
   }
@@ -338,7 +345,7 @@ async function request<T>(path: string, options: { method?: 'GET' | 'POST' | 'PA
   if (!response.ok || !result?.success) {
     const code = result && !result.success ? result.error.code : undefined;
     const message = result && !result.success ? result.error.message : undefined;
-    handleAuthStatus(path, response.status, message);
+    handleAuthStatus(path, response.status, message, code);
     throw new ApiError(message ?? 'Ombi limeshindikana.', response.status, code);
   }
   return result.data;

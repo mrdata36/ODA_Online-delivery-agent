@@ -104,6 +104,15 @@ export class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly code?: string) { super(message); }
 }
 
+type CustomerAuthHandlers = {
+  onAccountSuspended?: (message: string) => void;
+};
+let customerAuthHandlers: CustomerAuthHandlers = {};
+
+export function registerCustomerAuthHandlers(handlers: CustomerAuthHandlers) {
+  customerAuthHandlers = handlers;
+}
+
 export function getToken() {
   try {
     const stored = localStorage.getItem(tokenKey);
@@ -177,6 +186,10 @@ async function requestUrl<T>(fullPath: string, options: { method?: 'GET' | 'POST
     const code = result && !result.success ? result.error.code : undefined;
     const fallbackMessage = result && !result.success && result.error.message ? result.error.message : undefined;
     const message = (code ? authErrors[code] : undefined) ?? fallbackMessage;
+    if (response.status === 403 && code === 'ACCOUNT_INACTIVE' && !fullPath.startsWith('/api/auth/login')) {
+      clearAuth();
+      customerAuthHandlers.onAccountSuspended?.(message ?? 'Akaunti yako imesitishwa kwa sasa.');
+    }
     throw new ApiError(message ?? 'Huduma haipatikani kwa sasa. Jaribu tena.', response.status, code);
   }
   return result.data;
@@ -262,6 +275,12 @@ export const api = {
   },
   getProfile() {
     return requestUrl<User>('/api/account/profile', { method: 'GET' });
+  },
+  accountNotifications() {
+    return requestUrl<{ id: string; title: string; message: string; category: string; readAt: string | null; createdAt: string }[]>(
+      '/api/account/notifications',
+      { method: 'GET' },
+    );
   },
   setPayoutPin(body: { pin: string; currentPin?: string }) {
     return requestUrl<{ saved: boolean; hasPin: boolean; hasPayoutPin: boolean }>('/api/account/payout-pin', {

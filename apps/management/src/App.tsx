@@ -288,6 +288,7 @@ export default function App() {
   const [showRequestForm, setShowRequestForm] = useState(false);
   const [sessionExpiredMsg, setSessionExpiredMsg] = useState(() => consumeSessionExpiredNotice());
   const [forbiddenAlert, setForbiddenAlert] = useState('');
+  const [suspendedNotice, setSuspendedNotice] = useState('');
   const [activeTab, setActiveTab] = useState('overview');
   const activeTabRef = useRef(activeTab);
   activeTabRef.current = activeTab;
@@ -336,6 +337,9 @@ export default function App() {
       onForbidden: msg => {
         setForbiddenAlert(msg);
         window.setTimeout(() => setForbiddenAlert(current => (current === msg ? '' : current)), 5000);
+      },
+      onAccountSuspended: msg => {
+        setSuspendedNotice(msg || 'Akaunti yako imesitishwa na Admin. Tafadhali wasiliana na timu ya msaada.');
       },
     });
     return () => registerApiAuthHandlers({});
@@ -539,9 +543,40 @@ export default function App() {
         setActiveTab={setActiveTab}
         toast={toast}
         forbiddenAlert={forbiddenAlert}
+        onAccountSuspended={msg => setSuspendedNotice(msg)}
         notify={notify}
         logout={logout}
       />
+      {suspendedNotice && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="mgmt-suspended-title"
+          className="fixed inset-0 z-[100] grid place-items-center bg-text/60 px-4 backdrop-blur-sm"
+        >
+          <div className="w-full max-w-sm space-y-4 rounded-3xl border border-error/30 bg-surface p-6 text-center shadow-2xl">
+            <div className="mx-auto grid size-14 place-items-center rounded-full bg-error/10 text-error">
+              <AlertTriangle size={28} aria-hidden="true" />
+            </div>
+            <div className="space-y-1.5">
+              <h2 id="mgmt-suspended-title" className="font-display text-lg font-extrabold text-text">
+                {lang === 'en' ? 'Account Suspended' : 'Akaunti Imesitishwa'}
+              </h2>
+              <p className="text-sm text-text-secondary">{suspendedNotice}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setSuspendedNotice('');
+                logout();
+              }}
+              className="min-h-12 w-full rounded-full bg-error px-5 text-sm font-bold text-surface hover:opacity-90"
+            >
+              {lang === 'en' ? 'Back to Sign in' : 'Rudi Kuingia'}
+            </button>
+          </div>
+        </div>
+      )}
     </>
   );
 }
@@ -553,6 +588,7 @@ function AuthenticatedShell({
   setActiveTab,
   toast,
   forbiddenAlert,
+  onAccountSuspended,
   notify,
   logout,
 }: {
@@ -562,11 +598,12 @@ function AuthenticatedShell({
   setActiveTab: (tab: string) => void;
   toast: string;
   forbiddenAlert: string;
+  onAccountSuspended: (msg: string) => void;
   notify: (msg: string) => void;
   logout: () => void;
 }) {
   const { t } = useI18n();
-  const notifs = useNotifications(user);
+  const notifs = useNotifications(user, onAccountSuspended);
   const [notifsOpen, setNotifsOpen] = useState(false);
 
   const initials = user.fullName

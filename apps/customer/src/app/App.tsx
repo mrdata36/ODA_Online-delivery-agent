@@ -1,8 +1,9 @@
-import { ArrowUpRight, ClipboardList, House, ShoppingBag, UserRound } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { createBrowserRouter, Link, NavLink, Outlet, RouterProvider, useLocation, useSearchParams } from 'react-router';
+import { AlertTriangle, ArrowUpRight, Bell, ClipboardList, House, ShoppingBag, UserRound, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { createBrowserRouter, Link, NavLink, Outlet, RouterProvider, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { LanguageProvider, LanguageSwitcher, useI18n } from '../i18n/LanguageContext';
 import type { TranslationKey } from '../i18n/translations';
+import { api, clearAuth, getToken, registerCustomerAuthHandlers } from '../lib/api';
 import { CatalogProvider } from './catalog';
 import { ErrorBoundary, RouteError } from './ErrorBoundary';
 import { CustomerProvider, useCustomer } from './state';
@@ -81,7 +82,184 @@ function Splash() {
   </div>;
 }
 
-function Root() { return <CatalogProvider><CustomerProvider><Splash /><PwaUpdatePrompt /><Shell /></CustomerProvider></CatalogProvider>; }
+function CustomerRealtimeLayer() {
+  const { user, logout, refreshOrders } = useCustomer();
+  const { lang } = useI18n();
+  const navigate = useNavigate();
+  const [banner, setBanner] = useState<{ title: string; message: string; orderRef?: string } | null>(null);
+  const [suspendedMsg, setSuspendedMsg] = useState('');
+  const seenNotifIds = useRef<Set<string>>(new Set());
+  const seededRef = useRef(false);
+
+  useEffect(() => {
+    registerCustomerAuthHandlers({
+      onAccountSuspended: msg => {
+        setSuspendedMsg(msg || (lang === 'en'
+          ? 'Your account has been suspended by Admin. Please contact support.'
+          : 'Akaunti yako imesitishwa na Admin. Tafadhali wasiliana na timu ya msaada.'));
+      },
+    });
+    return () => registerCustomerAuthHandlers({});
+  }, [lang]);
+
+  useEffect(() => {
+    if (!user) {
+      seededRef.current = false;
+      seenNotifIds.current.clear();
+      return;
+    }
+    const token = getToken();
+    if (!token) return;
+
+    const checkNotifs = async () => {
+      try {
+        const list = await api.accountNotifications();
+        if (!seededRef.current) {
+          seededRef.current = true;
+          for (const n of list) seenNotifIds.current.add(n.id);
+          return;
+        }
+        const fresh = list.find(n => !seenNotifIds.current.has(n.id));
+        for (const n of list) seenNotifIds.current.add(n.id);
+        if (fresh) {
+          setBanner({ title: fresh.title, message: fresh.message });
+        }
+      } catch {
+        /* ACCOUNT_INACTIVE is handled globally by registerCustomerAuthHandlers */
+      }
+    };
+
+    void checkNotifs();
+    const poll = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void checkNotifs();
+        void api.me().catch(() => undefined);
+      }
+    }, 10_000);
+
+    let es: EventSource | null = null;
+    if (typeof EventSource !== 'undefined') {
+      try {
+        es = new EventSource(`${api.apiUrl}/api/events/stream?token=${encodeURIComponent(token)}`);
+        es.addEventListener('update', evt => {
+          try {
+            const payload = JSON.parse(String((evt as MessageEvent).data ?? '{}')) as {
+              type?: string;
+              title?: string;
+              message?: string;
+              customerId?: string;
+              orderRef?: string;
+              status?: string;
+            };
+            if (payload.type === 'account.suspended') {
+              clearAuth();
+              setSuspendedMsg(payload.message || (lang === 'en'
+                ? 'Your account has been suspended by Admin. Please contact support.'
+                : 'Akaunti yako imesitishwa na Admin. Tafadhali wasiliana na timu ya msaada.'));
+              return;
+            }
+            if (payload.type === 'announcement.created' && payload.title) {
+              setBanner({ title: payload.title, message: payload.message ?? '' });
+              void checkNotifs();
+              return;
+            }
+            if (payload.type === 'order.updated' && payload.customerId === user.id) {
+              void refreshOrders(true);
+              setBanner({
+                title: payload.orderRef ? `${lang === 'en' ? 'Order Update' : 'Taarifa ya Oda'}: ${payload.orderRef}` : (lang === 'en' ? 'Order Updated' : 'Oda Imesasishwa'),
+                message: payload.status ? `${lang === 'en' ? 'Status' : 'Hali'}: ${payload.status}` : (payload.message ?? ''),
+                orderRef: payload.orderRef,
+              });
+            }
+          } catch {
+            /* ignore malformed SSE payload */
+          }
+        });
+      } catch {
+        /* fallback to polling */
+      }
+    }
+
+    return () => {
+      window.clearInterval(poll);
+      es?.close();
+    };
+  }, [lang, refreshOrders, user]);
+
+  useEffect(() => {
+    if (!banner) return;
+    const tmr = window.setTimeout(() => setBanner(null), 6500);
+    return () => window.clearTimeout(tmr);
+  }, [banner]);
+
+  return <>
+    {banner && (
+      <div
+        role="status"
+        aria-live="polite"
+        className="fixed inset-x-3 top-3 z-[70] mx-auto flex max-w-[406px] items-start gap-3 rounded-2xl border border-brand-secondary/30 bg-surface p-3.5 shadow-xl shadow-text/15"
+      >
+        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-secondary/10 text-brand-secondary">
+          <Bell size={18} aria-hidden="true" />
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            const ref = banner.orderRef;
+            setBanner(null);
+            if (ref) navigate(`/oda/${encodeURIComponent(ref)}`);
+          }}
+          className="min-w-0 flex-1 text-left"
+        >
+          <p className="truncate text-xs font-extrabold text-text">{banner.title}</p>
+          <p className="mt-0.5 line-clamp-2 text-xs text-muted">{banner.message}</p>
+        </button>
+        <button
+          type="button"
+          onClick={() => setBanner(null)}
+          aria-label={lang === 'en' ? 'Close' : 'Funga'}
+          className="grid size-9 shrink-0 place-items-center rounded-full text-muted hover:bg-background"
+        >
+          <X size={16} aria-hidden="true" />
+        </button>
+      </div>
+    )}
+
+    {suspendedMsg && (
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="cust-suspended-title"
+        className="fixed inset-0 z-[100] grid place-items-center bg-text/60 px-4 backdrop-blur-sm"
+      >
+        <div className="w-full max-w-sm space-y-4 rounded-3xl border border-error/30 bg-surface p-6 text-center shadow-2xl">
+          <div className="mx-auto grid size-14 place-items-center rounded-full bg-error/10 text-error">
+            <AlertTriangle size={28} aria-hidden="true" />
+          </div>
+          <div className="space-y-1.5">
+            <h2 id="cust-suspended-title" className="text-lg font-extrabold text-text">
+              {lang === 'en' ? 'Account Suspended' : 'Akaunti Imesitishwa'}
+            </h2>
+            <p className="text-sm text-muted">{suspendedMsg}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setSuspendedMsg('');
+              logout();
+              navigate('/ingia', { replace: true });
+            }}
+            className="min-h-12 w-full rounded-full bg-error px-5 text-sm font-bold text-surface"
+          >
+            {lang === 'en' ? 'Back to Sign in' : 'Rudi Kuingia'}
+          </button>
+        </div>
+      </div>
+    )}
+  </>;
+}
+
+function Root() { return <CatalogProvider><CustomerProvider><Splash /><PwaUpdatePrompt /><CustomerRealtimeLayer /><Shell /></CustomerProvider></CatalogProvider>; }
 function NotFound() {
   const { t } = useI18n();
   return <div className="space-y-3 py-6">

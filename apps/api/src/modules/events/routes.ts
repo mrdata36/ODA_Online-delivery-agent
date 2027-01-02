@@ -5,13 +5,24 @@ import type { PrismaClient } from '@prisma/client';
 import type { Env } from '../../config/env.js';
 
 export type OrderEventPayload = {
-  type: 'order.created' | 'order.updated' | 'review.created' | 'menu.updated' | 'ticket.created';
+  type:
+    | 'order.created'
+    | 'order.updated'
+    | 'review.created'
+    | 'menu.updated'
+    | 'ticket.created'
+    | 'announcement.created'
+    | 'account.suspended'
+    | 'account.restored'
+    | 'notification.created';
   orderId?: string;
   orderRef?: string;
   status?: string;
   vendorId?: string;
   deliveryAgentId?: string | null;
   customerId?: string;
+  targetUserId?: string;
+  targetRole?: string;
   title?: string;
   message?: string;
   at: string;
@@ -58,6 +69,8 @@ export function eventRoutes(_db: PrismaClient, env: Env) {
     sendEvent({ type: 'connected', role: claims.role, at: new Date().toISOString() });
 
     const onEvent = (payload: OrderEventPayload) => {
+      if (payload.targetUserId && payload.targetUserId !== claims.sub) return;
+      if (payload.targetRole && payload.targetRole !== 'ALL' && payload.targetRole !== claims.role) return;
       sendEvent(payload);
     };
     bus.on('event', onEvent);

@@ -298,7 +298,7 @@ export function AccountView({
                 value={currentPin}
                 onChange={e => setCurrentPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
                 placeholder={t('account.pinCurrent')}
-                className="min-h-11 w-full rounded-xl border border-border bg-app-bg pl-10 text-center font-mono text-base font-bold tracking-[0.4em] text-text"
+                className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 font-mono text-base font-bold tracking-[0.3em] text-text placeholder:font-sans placeholder:text-sm placeholder:font-normal placeholder:tracking-normal"
               />
             )}
             <div className="grid grid-cols-2 gap-2">
@@ -309,7 +309,7 @@ export function AccountView({
                 value={newPin}
                 onChange={e => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
                 placeholder={t('account.pinNew')}
-                className="min-h-11 w-full rounded-xl border border-border bg-app-bg pl-10 text-center font-mono text-base font-bold tracking-[0.4em] text-text"
+                className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 font-mono text-base font-bold tracking-[0.3em] text-text placeholder:font-sans placeholder:text-sm placeholder:font-normal placeholder:tracking-normal"
               />
               <PasswordInput
                 inputMode="numeric"
@@ -318,7 +318,7 @@ export function AccountView({
                 value={confirmPin}
                 onChange={e => setConfirmPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
                 placeholder={t('account.pinConfirm')}
-                className="min-h-11 w-full rounded-xl border border-border bg-app-bg pl-10 text-center font-mono text-base font-bold tracking-[0.4em] text-text"
+                className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 font-mono text-base font-bold tracking-[0.3em] text-text placeholder:font-sans placeholder:text-sm placeholder:font-normal placeholder:tracking-normal"
               />
             </div>
             <button type="submit" disabled={savingPin} className="min-h-11 w-full rounded-full bg-brand-primary text-xs font-bold text-surface hover:bg-brand-green disabled:opacity-50">
