@@ -1,6 +1,7 @@
 import { ArrowLeft, Banknote, Check, ChevronRight, Lock, MapPin, MessageCircle, QrCode, ShieldCheck, Smartphone, Tag, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Capacitor } from '@capacitor/core';
 import { useI18n } from '../i18n/LanguageContext';
 import { api } from '../lib/api';
 import { googleClientId, loadGoogleGsi } from '../lib/google';
@@ -66,7 +67,7 @@ function SocialAuthSection({
   refCodeLatest.current = referralCode ?? '';
 
   useEffect(() => {
-    if (!googleClientId || !googleBtnRef.current) return;
+    if (Capacitor.getPlatform() === 'android' || !googleClientId || !googleBtnRef.current) return;
     let active = true;
     loadGoogleGsi().then(gsi => {
       if (!active || !googleBtnRef.current) return;
@@ -103,7 +104,7 @@ function SocialAuthSection({
       googleBtnRef.current.innerHTML = '';
       gsi.renderButton(googleBtnRef.current, { type: 'icon', shape: 'circle', size: 'large', theme: 'outline' });
     }).catch(() => {
-      /* Fallback click handler handles offline / blocked GSI cleanly */
+      onError(t('auth.googleLoadError'));
     });
     return () => { active = false; };
   }, [acceptUser, navigate, next, onError, setPendingRef, t]);
@@ -114,11 +115,35 @@ function SocialAuthSection({
       onError(t('auth.googleNotConfigured'));
       return;
     }
+    setGoogleLoading(true);
     try {
+      if (Capacitor.getPlatform() === 'android') {
+        const { SocialLogin } = await import('@capgo/capacitor-social-login');
+        await SocialLogin.initialize({ google: { webClientId: googleClientId } });
+        const { result } = await SocialLogin.login({ provider: 'google', options: {} });
+        if (result.responseType !== 'online' || !result.idToken) {
+          throw new Error(t('auth.googleError'));
+        }
+        const cleanRef = refCodeLatest.current.trim().toUpperCase();
+        const auth = await api.googleAuth({
+          idToken: result.idToken,
+          referralCode: cleanRef || undefined,
+        });
+        acceptUser(auth.user);
+        setPendingRef('');
+        if (auth.isNewUser) {
+          navigate('/malipo-kwanza', { replace: true, state: { onboarding: true, next: next ?? undefined } });
+        } else {
+          navigate(next === 'checkout' ? '/kikapu/malipo' : '/wasifu', { replace: true });
+        }
+        return;
+      }
       const gsi = await loadGoogleGsi();
       gsi.prompt();
-    } catch {
-      onError(t('auth.googleLoadError'));
+    } catch (cause) {
+      onError(cause instanceof Error ? cause.message : t('auth.googleFailed'));
+    } finally {
+      setGoogleLoading(false);
     }
   }
 
@@ -130,27 +155,27 @@ function SocialAuthSection({
     </div>
     <div className="flex items-center justify-center gap-4">
       <div className="relative size-14 shrink-0">
-        <button
-          type="button"
-          disabled={googleLoading}
-          onClick={() => void handleGoogleFallback()}
-          aria-label={t('auth.googleSignIn')}
-          title={t('auth.googleSignIn')}
-          className="grid size-14 place-items-center rounded-full border border-border bg-surface shadow-sm transition-colors hover:bg-background disabled:cursor-wait disabled:opacity-60"
-        >
-          <svg viewBox="0 0 24 24" className="size-6" aria-hidden="true">
-            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z" />
-            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z" />
-            <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z" />
-            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z" />
-          </svg>
-        </button>
-        {googleClientId && (
+        {googleClientId && Capacitor.getPlatform() !== 'android' ? (
           <div
             ref={googleBtnRef}
-            aria-hidden="true"
-            className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-full opacity-[0.01]"
+            className="grid size-14 place-items-center overflow-hidden rounded-full"
           />
+        ) : (
+          <button
+            type="button"
+            disabled={googleLoading}
+            onClick={() => void handleGoogleFallback()}
+            aria-label={t('auth.googleSignIn')}
+            title={t('auth.googleSignIn')}
+            className="grid size-14 place-items-center rounded-full border border-border bg-surface shadow-sm transition-colors hover:bg-background disabled:cursor-wait disabled:opacity-60"
+          >
+            <svg viewBox="0 0 24 24" className="size-6" aria-hidden="true">
+              <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z" />
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z" />
+              <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z" />
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z" />
+            </svg>
+          </button>
         )}
       </div>
       <button
@@ -322,7 +347,7 @@ export function OtpStep() {
   const { acceptUser, setPendingRef } = useCustomer();
   const navigate = useNavigate();
   const [flow, setFlow] = useState<OtpFlow | null>(() => readOtpFlow());
-  const [digits, setDigits] = useState<string[]>(['', '', '', '']);
+  const [digits, setDigits] = useState<string[]>(['', '', '', '', '', '']);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
@@ -352,7 +377,7 @@ export function OtpStep() {
   if (!flow) return null;
 
   async function submitCode(code: string) {
-    if (!flow || code.length !== 4 || loading) return;
+    if (!flow || code.length !== 6 || loading) return;
     setError('');
     setNotice('');
     setLoading(true);
@@ -368,7 +393,7 @@ export function OtpStep() {
       navigate('/malipo-kwanza', { replace: true, state: { onboarding: true, next: flow.next } });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t('auth.otpInvalid'));
-      setDigits(['', '', '', '']);
+      setDigits(['', '', '', '', '', '']);
       inputs.current[0]?.focus();
     } finally {
       setLoading(false);
@@ -386,16 +411,16 @@ export function OtpStep() {
     const next = [...digits];
     let cursor = index;
     for (const ch of cleaned) {
-      if (cursor > 3) break;
+      if (cursor > 5) break;
       next[cursor] = ch;
       cursor += 1;
     }
     setDigits(next);
     setError('');
-    if (cursor < 4) {
+    if (cursor < 6) {
       inputs.current[cursor]?.focus();
     } else {
-      inputs.current[3]?.blur();
+      inputs.current[5]?.blur();
       void submitCode(next.join(''));
     }
   }
@@ -405,20 +430,20 @@ export function OtpStep() {
       inputs.current[index - 1]?.focus();
     } else if (event.key === 'ArrowLeft' && index > 0) {
       inputs.current[index - 1]?.focus();
-    } else if (event.key === 'ArrowRight' && index < 3) {
+    } else if (event.key === 'ArrowRight' && index < 5) {
       inputs.current[index + 1]?.focus();
     }
   }
 
   function handlePaste(event: ClipboardEvent<HTMLInputElement>) {
-    const pasted = event.clipboardData.getData('text').replace(/\D/g, '').slice(0, 4);
+    const pasted = event.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
     if (!pasted) return;
     event.preventDefault();
-    const next = [pasted[0] ?? '', pasted[1] ?? '', pasted[2] ?? '', pasted[3] ?? ''];
+    const next = Array.from({ length: 6 }, (_, index) => pasted[index] ?? '');
     setDigits(next);
     setError('');
-    if (pasted.length === 4) {
-      inputs.current[3]?.blur();
+    if (pasted.length === 6) {
+      inputs.current[5]?.blur();
       void submitCode(pasted);
     } else {
       inputs.current[pasted.length]?.focus();
@@ -437,7 +462,7 @@ export function OtpStep() {
       setFlow(updated);
       setRemaining(updated.resendInSeconds);
       setNotice(t('auth.otpResent'));
-      setDigits(['', '', '', '']);
+      setDigits(['', '', '', '', '', '']);
       inputs.current[0]?.focus();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t('auth.otpResendFailed'));
@@ -455,7 +480,7 @@ export function OtpStep() {
         <span className="block font-bold text-text">{flow.phone}</span>
       </p>
 
-      <div className="mt-7 grid grid-cols-4 gap-3" role="group" aria-label={t('auth.otpGroupAria')}>
+      <div className="mt-7 grid grid-cols-6 gap-2" role="group" aria-label={t('auth.otpGroupAria')}>
         {digits.map((digit, index) => (
           <input
             key={index}
@@ -463,7 +488,7 @@ export function OtpStep() {
             type="text"
             inputMode="numeric"
             autoComplete={index === 0 ? 'one-time-code' : 'off'}
-            maxLength={4}
+            maxLength={1}
             value={digit}
             disabled={loading}
             aria-label={t('auth.otpDigitAria', { n: index + 1 })}
@@ -506,7 +531,7 @@ export function OtpStep() {
     <div className="pt-6">
       <button
         type="button"
-        disabled={loading || digits.join('').length !== 4}
+        disabled={loading || digits.join('').length !== 6}
         onClick={() => void submitCode(digits.join(''))}
         className={`${primary} min-h-14 w-full rounded-full text-base`}
       >

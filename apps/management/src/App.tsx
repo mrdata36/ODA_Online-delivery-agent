@@ -4,6 +4,7 @@ import {
   UserCircle, Users, Utensils, Wallet,
 } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { MobileNotificationBanner, NotificationsDrawer, useNotifications } from './components/NotificationsCenter';
 import { PasswordInput } from './components/PasswordInput';
 import { OfflineBanner, PwaUpdatePrompt } from './components/SystemBanners';
@@ -44,7 +45,7 @@ function ManagementGoogleButton({
   const googleBtnRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!googleClientId || !googleBtnRef.current) return;
+    if (Capacitor.getPlatform() === 'android' || !googleClientId || !googleBtnRef.current) return;
     let active = true;
     loadGoogleGsi().then(gsi => {
       if (!active || !googleBtnRef.current) return;
@@ -71,7 +72,7 @@ function ManagementGoogleButton({
       googleBtnRef.current.innerHTML = '';
       gsi.renderButton(googleBtnRef.current, { type: 'standard', shape: 'pill', size: 'large', theme: 'outline' });
     }).catch(() => {
-      /* Fallback button handler handles offline / blocked GSI cleanly */
+      onError(t('login.googleLoadError'));
     });
     return () => { active = false; };
   }, [onError, onSuccess, t]);
@@ -82,36 +83,49 @@ function ManagementGoogleButton({
       onError(t('login.googleNotConfigured'));
       return;
     }
+    setLoading(true);
     try {
+      if (Capacitor.getPlatform() === 'android') {
+        const { SocialLogin } = await import('@capgo/capacitor-social-login');
+        await SocialLogin.initialize({ google: { webClientId: googleClientId } });
+        const { result } = await SocialLogin.login({ provider: 'google', options: {} });
+        if (result.responseType !== 'online' || !result.idToken) {
+          throw new Error(t('login.googleFailed'));
+        }
+        onSuccess(await api.googleLogin(result.idToken));
+        return;
+      }
       const gsi = await loadGoogleGsi();
       gsi.prompt();
-    } catch {
-      onError(t('login.googleLoadError'));
+    } catch (cause) {
+      onError(cause instanceof Error ? cause.message : t('login.googleFailed'));
+    } finally {
+      setLoading(false);
     }
   }
 
   return (
-    <div className="relative w-full">
-      <button
-        type="button"
-        disabled={loading}
-        onClick={() => void handleFallback()}
-        className="inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-full border border-border bg-surface px-4 text-sm font-bold text-text shadow-card transition-colors hover:bg-app-bg disabled:cursor-wait disabled:opacity-60"
-      >
-        <svg viewBox="0 0 24 24" className="size-5 shrink-0" aria-hidden="true">
-          <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z" />
-          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z" />
-          <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z" />
-          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z" />
-        </svg>
-        <span>{t('login.googleSignIn')}</span>
-      </button>
-      {googleClientId && (
+    <div className="w-full">
+      {googleClientId && Capacitor.getPlatform() !== 'android' ? (
         <div
           ref={googleBtnRef}
-          aria-hidden="true"
-          className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-full opacity-0"
+          className="flex min-h-12 w-full items-center justify-center overflow-hidden"
         />
+      ) : (
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => void handleFallback()}
+          className="inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-full border border-border bg-surface px-4 text-sm font-bold text-text shadow-card transition-colors hover:bg-app-bg disabled:cursor-wait disabled:opacity-60"
+        >
+          <svg viewBox="0 0 24 24" className="size-5 shrink-0" aria-hidden="true">
+            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z" />
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z" />
+            <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z" />
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z" />
+          </svg>
+          <span>{t('login.googleSignIn')}</span>
+        </button>
       )}
     </div>
   );

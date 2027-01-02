@@ -9,6 +9,8 @@ import { parseEnv } from '../src/config/env.js';
 import { issueToken } from '../src/lib/jwt.js';
 import { sendWhatsAppCode } from '../src/lib/whatsapp.js';
 import { handleErrors, notFound } from '../src/middleware/errors.js';
+import { createAuthService } from '../src/modules/auth/service.js';
+import { otpVerifySchema } from '../src/modules/auth/schemas.js';
 
 const ORIGIN = 'https://admin.oda.app';
 
@@ -32,6 +34,47 @@ function makeSilentLogger() {
     fatal: vi.fn(),
   } as unknown as Logger;
 }
+
+describe('WhatsApp signup OTP format', () => {
+  it('generates six numeric digits accepted by verification and the Meta template', async () => {
+    const db = {
+      otpCode: {
+        findFirst: vi.fn().mockResolvedValue(null),
+        count: vi.fn().mockResolvedValue(0),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+        create: vi.fn().mockResolvedValue({ id: 'otp-1' }),
+      },
+      user: { findUnique: vi.fn().mockResolvedValue(null) },
+      $transaction: async (operations: Promise<unknown>[]) => Promise.all(operations),
+    } as unknown as PrismaClient;
+    const env = parseEnv({
+      ...baseEnv,
+      WHATSAPP_CLOUD_API_TOKEN: 'meta-token',
+      WHATSAPP_PHONE_NUMBER_ID: '1587437924442400',
+    });
+    const logger = makeSilentLogger();
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ messages: [{ id: 'wamid.otp' }] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+    try {
+      await createAuthService(db, env, 'dummy-password-hash', logger).requestOtp('+255712345678');
+      const body = JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body)) as {
+        template: { components: { parameters: { text: string }[] }[] };
+      };
+      const code = body.template.components[0]?.parameters[0]?.text;
+      expect(code).toMatch(/^\d{6}$/);
+      expect(otpVerifySchema.safeParse({ phone: '+255712345678', code }).success).toBe(true);
+      expect(body.template.components[1]?.parameters[0]?.text).toBe(code);
+      expect(otpVerifySchema.safeParse({ phone: '+255712345678', code: code?.slice(1) }).success).toBe(false);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+});
 
 describe('CORS Date header exposure', () => {
   it('exposes Date and X-Request-Id headers on GET and preflight OPTIONS from an allowlisted origin', async () => {

@@ -16,7 +16,7 @@ export const otpRequestSchema = z.object({ phone }).strict();
 
 export const otpVerifySchema = z.object({
   phone,
-  code: z.string().regex(/^\d{4}$/, 'Code must be 4 digits'),
+  code: z.string().regex(/^\d{6}$/, 'Code must be 6 digits'),
   referralCode: z.string().trim().toUpperCase().min(1).max(40).optional(),
 }).strict();
 

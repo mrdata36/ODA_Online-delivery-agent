@@ -33,7 +33,7 @@ export function createAuthService(db: PrismaClient, env: Env, dummyHash: string,
       }
       const recent = await db.otpCode.count({ where: { phone, createdAt: { gt: new Date(now.getTime() - 3_600_000) } } });
       if (recent >= OTP_MAX_PER_HOUR) throw new HttpError(429, 'RATE_LIMITED', 'Umejaribu mara nyingi. Tafadhali subiri kidogo kisha jaribu tena.');
-      const code = String(randomInt(0, 10_000)).padStart(4, '0');
+      const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
       const [, record] = await db.$transaction([
         db.otpCode.updateMany({ where: { phone, consumedAt: null }, data: { consumedAt: now } }),
         db.otpCode.create({ data: { phone, codeHash: hashCode(phone, code), expiresAt: new Date(now.getTime() + OTP_TTL_MS) } }),
