@@ -1,16 +1,14 @@
 import { CameraOff, Flashlight, Image as ImageIcon, RefreshCw, X } from 'lucide-react';
+import jsQR from 'jsqr';
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useI18n } from '../i18n/LanguageContext';
 
-type DetectedBarcode = { rawValue?: string };
-type BarcodeDetectorLike = {
-  detect: (source: ImageBitmapSource) => Promise<DetectedBarcode[]>;
-};
-type BarcodeDetectorCtor = new (options?: { formats?: string[] }) => BarcodeDetectorLike;
-
-function getBarcodeDetectorCtor(): BarcodeDetectorCtor | null {
-  const ctor = (window as unknown as { BarcodeDetector?: BarcodeDetectorCtor }).BarcodeDetector;
-  return typeof ctor === 'function' ? ctor : null;
+function decodeCanvasQr(canvas: HTMLCanvasElement): string | null {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const result = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: 'dontInvert' });
+  return result?.data ?? null;
 }
 
 export function extractReferralCode(raw: string): string | null {
@@ -36,12 +34,12 @@ export function ReferralQrScannerModal({
 }) {
   const { t } = useI18n();
   const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
   const [facing, setFacing] = useState<'environment' | 'user'>('environment');
   const [torch, setTorch] = useState(false);
   const [camState, setCamState] = useState<'idle' | 'active' | 'denied' | 'unsupported'>('idle');
-  const [hasDetector, setHasDetector] = useState(false);
   const [manualValue, setManualValue] = useState('');
   const [error, setError] = useState('');
 
@@ -50,7 +48,6 @@ export function ReferralQrScannerModal({
     setError('');
     setManualValue('');
     setTorch(false);
-    setHasDetector(Boolean(getBarcodeDetectorCtor()));
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
     };
@@ -98,35 +95,27 @@ export function ReferralQrScannerModal({
 
   useEffect(() => {
     if (!open || camState !== 'active') return;
-    const Detector = getBarcodeDetectorCtor();
-    if (!Detector) return;
-    let detector: BarcodeDetectorLike;
-    try {
-      detector = new Detector({ formats: ['qr_code'] });
-    } catch {
-      return;
-    }
     let cancelled = false;
-    let busy = false;
     const timer = window.setInterval(() => {
-      if (cancelled || busy || !videoRef.current || videoRef.current.readyState < 2) return;
-      busy = true;
-      detector.detect(videoRef.current)
-        .then(codes => {
-          if (cancelled) return;
-          for (const item of codes) {
-            const parsed = extractReferralCode(item.rawValue ?? '');
-            if (parsed) {
-              streamRef.current?.getTracks().forEach(track => track.stop());
-              streamRef.current = null;
-              onDetected(parsed);
-              onClose();
-              break;
-            }
-          }
-        })
-        .catch(() => { /* ignore transient frame read errors */ })
-        .finally(() => { busy = false; });
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+      if (cancelled || !video || !canvas || video.readyState < 2 || !video.videoWidth) return;
+      const scale = Math.min(1, 640 / video.videoWidth);
+      canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+      canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return;
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const raw = decodeCanvasQr(canvas);
+      if (!raw) return;
+      const parsed = extractReferralCode(raw);
+      if (parsed) {
+        cancelled = true;
+        streamRef.current?.getTracks().forEach(track => track.stop());
+        streamRef.current = null;
+        onDetected(parsed);
+        onClose();
+      }
     }, 250);
     return () => {
       cancelled = true;
@@ -153,23 +142,22 @@ export function ReferralQrScannerModal({
     event.target.value = '';
     if (!file) return;
     setError('');
-    const Detector = getBarcodeDetectorCtor();
-    if (!Detector) {
-      setError(t('qr.detectorUnsupported'));
-      return;
-    }
     try {
-      const detector = new Detector({ formats: ['qr_code'] });
       const bitmap = await createImageBitmap(file);
       try {
-        const codes = await detector.detect(bitmap);
-        for (const item of codes) {
-          const parsed = extractReferralCode(item.rawValue ?? '');
-          if (parsed) {
-            onDetected(parsed);
-            onClose();
-            return;
-          }
+        const canvas = document.createElement('canvas');
+        const scale = Math.min(1, 1024 / Math.max(bitmap.width, bitmap.height));
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) throw new Error('no-canvas');
+        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        const raw = decodeCanvasQr(canvas);
+        const parsed = raw ? extractReferralCode(raw) : null;
+        if (parsed) {
+          onDetected(parsed);
+          onClose();
+          return;
         }
         setError(t('qr.noCodeInImage'));
       } finally {
@@ -228,6 +216,7 @@ export function ReferralQrScannerModal({
                 muted
                 className={`h-full w-full object-cover ${camState === 'active' ? 'opacity-100' : 'opacity-0'}`}
               />
+              <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
               <div className="pointer-events-none absolute inset-5">
                 <span className={`absolute left-0 top-0 size-7 rounded-tl-xl border-l-4 border-t-4 ${camState === 'active' ? 'border-surface' : 'border-brand-secondary/35'}`} />
                 <span className={`absolute right-0 top-0 size-7 rounded-tr-xl border-r-4 border-t-4 ${camState === 'active' ? 'border-surface' : 'border-brand-secondary/35'}`} />
@@ -288,11 +277,6 @@ export function ReferralQrScannerModal({
             </div>
           </div>
 
-          {!hasDetector && (
-            <p role="status" className="rounded-xl border border-border bg-surface px-3 py-2 text-center text-xs text-muted">
-              {t('qr.detectorUnsupported')}
-            </p>
-          )}
           {error && (
             <p role="alert" className="rounded-xl border border-error/25 bg-error/10 px-3 py-2 text-center text-xs font-bold text-error">
               {error}

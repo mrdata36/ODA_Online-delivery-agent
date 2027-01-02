@@ -2,6 +2,7 @@ import { Inbox } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useI18n } from '../i18n/LanguageContext';
 import { formatDate, translateStatus, type Lang } from '../i18n/translations';
+import { QrCodeSvg } from './QrHandoff';
 
 const tzsFormatter = new Intl.NumberFormat('en-TZ', { maximumFractionDigits: 0 });
 export const tzs = (n: number) => `TZS ${tzsFormatter.format(Number.isFinite(n) ? Math.round(n) : 0)}`;
@@ -313,46 +314,5 @@ export function AreaChartCard({
 }
 
 export function QrSvg({ value, className = 'size-40' }: { value: string; className?: string }) {
-  const size = 21;
-  const cells: boolean[][] = Array.from({ length: size }, () => Array<boolean>(size).fill(false));
-  const reserved: boolean[][] = Array.from({ length: size }, () => Array<boolean>(size).fill(false));
-  const drawFinder = (r0: number, c0: number) => {
-    for (let r = -1; r <= 7; r += 1) {
-      for (let c = -1; c <= 7; c += 1) {
-        const rr = r0 + r;
-        const cc = c0 + c;
-        if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
-        reserved[rr]![cc] = true;
-        cells[rr]![cc] = r >= 0 && r <= 6 && c >= 0 && c <= 6 && (r === 0 || r === 6 || c === 0 || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4));
-      }
-    }
-  };
-  drawFinder(0, 0);
-  drawFinder(0, size - 7);
-  drawFinder(size - 7, 0);
-  for (let i = 8; i < size - 8; i += 1) {
-    reserved[6]![i] = true;
-    reserved[i]![6] = true;
-    cells[6]![i] = i % 2 === 0;
-    cells[i]![6] = i % 2 === 0;
-  }
-  let hash = 2166136261;
-  for (let i = 0; i < value.length; i += 1) {
-    hash ^= value.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  for (let r = 0; r < size; r += 1) {
-    for (let c = 0; c < size; c += 1) {
-      if (reserved[r]![c]) continue;
-      hash ^= (r * 31 + c * 17) & 0xff;
-      hash = Math.imul(hash, 16777619);
-      cells[r]![c] = (hash >>> 0) % 2 === 0;
-    }
-  }
-  return (
-    <svg viewBox={`-1 -1 ${size + 2} ${size + 2}`} className={`${className} rounded-2xl border border-border bg-surface p-2`} role="img" aria-label={`QR ${value}`}>
-      <rect x="-1" y="-1" width={size + 2} height={size + 2} className="fill-surface" />
-      {cells.map((row, r) => row.map((on, c) => (on ? <rect key={`${r}-${c}`} x={c} y={r} width="1" height="1" className="fill-text" /> : null)))}
-    </svg>
-  );
+  return <QrCodeSvg value={value} className={`${className} rounded-2xl border border-border bg-surface p-2`} />;
 }

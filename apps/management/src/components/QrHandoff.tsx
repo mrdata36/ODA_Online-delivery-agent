@@ -1,61 +1,38 @@
 import { CameraOff, QrCode, X } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import jsQR from 'jsqr';
+import QRCode from 'qrcode';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap';
 import { useI18n } from '../i18n/LanguageContext';
 
-/** Deterministic SVG QR matrix (zero external requests, semantic Tailwind tokens). */
+/** Real ISO/IEC 18004 scannable SVG QR code generated client-side (zero external requests). */
 export function QrCodeSvg({ value, className = 'size-40' }: { value: string; className?: string }) {
-  const size = 21;
-  const cells: boolean[][] = Array.from({ length: size }, () => Array<boolean>(size).fill(false));
-  const reserved: boolean[][] = Array.from({ length: size }, () => Array<boolean>(size).fill(false));
-
-  const drawFinder = (r0: number, c0: number) => {
-    for (let r = -1; r <= 7; r += 1) {
-      for (let c = -1; c <= 7; c += 1) {
-        const rr = r0 + r;
-        const cc = c0 + c;
-        if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
-        reserved[rr]![cc] = true;
-        const inBorder = r === 0 || r === 6 || c === 0 || c === 6;
-        const inCenter = r >= 2 && r <= 4 && c >= 2 && c <= 4;
-        const inOuter = r === -1 || r === 7 || c === -1 || c === 7;
-        cells[rr]![cc] = !inOuter && (inBorder || inCenter);
+  const { size, path } = useMemo(() => {
+    const qr = QRCode.create(value || 'https://oda.app', { errorCorrectionLevel: 'M' });
+    const modules = qr.modules;
+    const count = modules.size;
+    let d = '';
+    for (let r = 0; r < count; r += 1) {
+      for (let c = 0; c < count; c += 1) {
+        if (modules.get(r, c)) {
+          d += `M${c},${r}h1v1h-1z`;
+        }
       }
     }
-  };
+    return { size: count, path: d };
+  }, [value]);
 
-  drawFinder(0, 0);
-  drawFinder(0, size - 7);
-  drawFinder(size - 7, 0);
-  for (let i = 8; i < size - 8; i += 1) {
-    reserved[6]![i] = true;
-    reserved[i]![6] = true;
-    cells[6]![i] = i % 2 === 0;
-    cells[i]![6] = i % 2 === 0;
-  }
-
-  let hash = 2166136261;
-  for (let i = 0; i < value.length; i += 1) {
-    hash ^= value.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  for (let r = 0; r < size; r += 1) {
-    for (let c = 0; c < size; c += 1) {
-      if (reserved[r]![c]) continue;
-      hash ^= (r * 31 + c * 17) & 0xff;
-      hash = Math.imul(hash, 16777619);
-      cells[r]![c] = (hash >>> 0) % 2 === 0;
-    }
-  }
-
+  const quiet = 4;
   return (
-    <svg viewBox={`-1 -1 ${size + 2} ${size + 2}`} className={className} role="img" aria-label={`QR Code ya ${value}`}>
-      <rect x="-1" y="-1" width={size + 2} height={size + 2} className="fill-surface" />
-      {cells.map((row, r) =>
-        row.map((on, c) =>
-          on ? <rect key={`${r}-${c}`} x={c} y={r} width="1" height="1" className="fill-text" /> : null,
-        ),
-      )}
+    <svg
+      viewBox={`${-quiet} ${-quiet} ${size + quiet * 2} ${size + quiet * 2}`}
+      shapeRendering="crispEdges"
+      className={className}
+      role="img"
+      aria-label={`QR Code ya ${value}`}
+    >
+      <rect x={-quiet} y={-quiet} width={size + quiet * 2} height={size + quiet * 2} className="fill-surface" />
+      <path d={path} className="fill-text" />
     </svg>
   );
 }
@@ -68,10 +45,6 @@ export function extractHandoffCode(raw: string): string | null {
   if (digits.length === 4) return digits;
   return null;
 }
-
-type BarcodeDetectorLike = {
-  detect: (source: HTMLVideoElement) => Promise<{ rawValue?: string }[]>;
-};
 
 export function QrScannerModal({
   title,
@@ -88,6 +61,7 @@ export function QrScannerModal({
   const titleId = useId();
   const dialogRef = useDialogFocusTrap<HTMLDivElement>(true, onClose);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [camState, setCamState] = useState<'loading' | 'active' | 'fallback'>('loading');
   const [manual, setManual] = useState('');
@@ -112,24 +86,26 @@ export function QrScannerModal({
         }
         setCamState('active');
 
-        const DetectorCtor = (window as unknown as { BarcodeDetector?: new (opts: { formats: string[] }) => BarcodeDetectorLike }).BarcodeDetector;
-        if (DetectorCtor && videoRef.current) {
-          const detector = new DetectorCtor({ formats: ['qr_code'] });
-          scanTimer = window.setInterval(() => {
-            if (!videoRef.current || !active) return;
-            detector.detect(videoRef.current)
-              .then(codes => {
-                const raw = codes[0]?.rawValue;
-                if (!raw) return;
-                const parsed = extractHandoffCode(raw);
-                if (parsed) {
-                  onScan(parsed);
-                  onClose();
-                }
-              })
-              .catch(() => { /* ignore frame decode errors */ });
-          }, 450);
-        }
+        scanTimer = window.setInterval(() => {
+          const video = videoRef.current;
+          const canvas = canvasRef.current;
+          if (!active || !video || !canvas || video.readyState < 2 || !video.videoWidth) return;
+          const scale = Math.min(1, 640 / video.videoWidth);
+          canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+          canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          if (!ctx) return;
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const decoded = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: 'dontInvert' });
+          if (!decoded?.data) return;
+          const parsed = extractHandoffCode(decoded.data);
+          if (parsed) {
+            active = false;
+            onScan(parsed);
+            onClose();
+          }
+        }, 250);
       } catch {
         if (active) setCamState('fallback');
       }
@@ -182,7 +158,8 @@ export function QrScannerModal({
             {camState === 'active' ? (
               <>
                 <video ref={videoRef} playsInline muted className="h-full w-full object-cover" />
-                <div className="pointer-events-none absolute inset-6 rounded-2xl border-2 border-brand-gold" />
+                <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
+                <div className="pointer-events-none absolute inset-6 rounded-2xl border-2 border-surface" />
               </>
             ) : (
               <div className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center text-xs text-text-muted">
