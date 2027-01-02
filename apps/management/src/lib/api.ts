@@ -157,6 +157,17 @@ export type AdminCommissionRow = {
 };
 
 export type CampusZone = { id: string; name: string; deliveryFeeTzs: number; isActive: boolean };
+export type PublicZone = { id: string; name: string; deliveryFeeTzs: number };
+export type AdminAnnouncement = {
+  id: string;
+  title: string;
+  message: string;
+  targetRole: 'ALL' | UserRole;
+  status: 'ACTIVE' | 'ARCHIVED' | string;
+  recipientCount?: number;
+  createdAt: string;
+  updatedAt: string;
+};
 export type SupportTicket = {
   id: string; reporterId: string; reporterRole: string; orderId: string | null;
   category: string; message: string; status: string; resolutionNote: string | null; createdAt: string;
@@ -336,6 +347,19 @@ async function request<T>(path: string, options: { method?: 'GET' | 'POST' | 'PA
 export const api = {
   apiUrl: baseUrl,
   publicLandingStats: () => request<LandingStats>('/api/public/landing-stats'),
+  publicZones: () => request<PublicZone[]>('/api/public/zones'),
+  submitRoleRequest: (body: {
+    fullName: string;
+    phone: string;
+    email?: string;
+    password: string;
+    requestedRole: 'VENDOR' | 'DELIVERY_AGENT' | 'REFERRAL_AGENT';
+    restaurantName?: string;
+    zoneId?: string;
+    vehicleType?: 'BODA_BODA' | 'BICYCLE' | 'ON_FOOT';
+  }) => request<{ id: string; fullName: string; role: UserRole; status: 'PENDING_APPROVAL' }>(
+    '/api/public/role-requests', { method: 'POST', body },
+  ),
   async login(identifier: string, password: string) {
     const data = await request<{ user: User; accessToken: string }>('/api/auth/login', { method: 'POST', body: { identifier, password } });
     persistToken(data.accessToken);
@@ -374,6 +398,27 @@ export const api = {
   updateVendor: (vendorId: string, body: { zoneId?: string; isOpen?: boolean }) =>
     request(`/api/admin/vendors/${vendorId}`, { method: 'PATCH', body }),
   users: (role?: UserRole) => request<AdminUserRow[]>(`/api/admin/users${role ? `?role=${role}` : ''}`),
+  createUser: (body: {
+    fullName: string;
+    phone: string;
+    email?: string | null;
+    password: string;
+    role: UserRole;
+    isActive?: boolean;
+    restaurantName?: string;
+    zoneId?: string;
+    vehicleType?: 'BODA_BODA' | 'BICYCLE' | 'ON_FOOT';
+  }) => request<AdminUserRow>('/api/admin/users', { method: 'POST', body }),
+  updateUser: (id: string, body: {
+    fullName?: string;
+    phone?: string;
+    email?: string | null;
+    password?: string;
+    role?: UserRole;
+    isActive?: boolean;
+  }) => request<AdminUserRow>(`/api/admin/users/${id}`, { method: 'PATCH', body }),
+  deleteUser: (id: string) =>
+    request<{ id: string; deleted: boolean; deactivated?: boolean }>(`/api/admin/users/${id}`, { method: 'DELETE' }),
   setUserStatus: (id: string, isActive: boolean) =>
     request(`/api/admin/users/${id}/status`, { method: 'PATCH', body: { isActive } }),
   commissions: () => request<AdminCommissionRow[]>('/api/admin/commissions'),
@@ -384,6 +429,15 @@ export const api = {
     request<CampusZone>('/api/admin/zones', { method: 'POST', body }),
   updateZone: (id: string, body: Partial<Pick<CampusZone, 'name' | 'deliveryFeeTzs' | 'isActive'>>) =>
     request<CampusZone>(`/api/admin/zones/${id}`, { method: 'PATCH', body }),
+  deleteZone: (id: string) =>
+    request<{ id: string; deleted: boolean }>(`/api/admin/zones/${id}`, { method: 'DELETE' }),
+  announcements: () => request<AdminAnnouncement[]>('/api/admin/announcements'),
+  createAnnouncement: (body: { title: string; message: string; targetRole: 'ALL' | UserRole }) =>
+    request<AdminAnnouncement>('/api/admin/announcements', { method: 'POST', body }),
+  updateAnnouncement: (id: string, body: { title?: string; message?: string; status?: 'ACTIVE' | 'ARCHIVED' }) =>
+    request<AdminAnnouncement>(`/api/admin/announcements/${id}`, { method: 'PATCH', body }),
+  deleteAnnouncement: (id: string) =>
+    request<{ id: string; deleted: boolean }>(`/api/admin/announcements/${id}`, { method: 'DELETE' }),
   tickets: () => request<SupportTicket[]>('/api/admin/tickets'),
   resolveTicket: (id: string, status: 'RESOLVED' | 'OPEN', resolutionNote?: string) =>
     request(`/api/admin/tickets/${id}/resolve`, { method: 'PATCH', body: { status, ...(resolutionNote ? { resolutionNote } : {}) } }),

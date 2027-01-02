@@ -11,7 +11,7 @@ import { OfflineBanner, PwaUpdatePrompt } from './components/SystemBanners';
 import { LanguageSwitcher, useI18n } from './i18n/LanguageContext';
 import {
   api, ApiError, clearToken, consumeReturnTo, consumeSessionExpiredNotice, getToken,
-  registerApiAuthHandlers, type User,
+  registerApiAuthHandlers, type PublicZone, type User,
 } from './lib/api';
 import { googleClientId, loadGoogleGsi } from './lib/google';
 import { resolveMediaUrl } from './lib/image';
@@ -134,12 +134,158 @@ function ManagementGoogleButton({
   );
 }
 
+function RequestAccessForm({ onBack }: { onBack: () => void }) {
+  const { lang } = useI18n();
+  const [requestedRole, setRequestedRole] = useState<'VENDOR' | 'DELIVERY_AGENT' | 'REFERRAL_AGENT'>('VENDOR');
+  const [zones, setZones] = useState<PublicZone[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [doneMsg, setDoneMsg] = useState('');
+
+  useEffect(() => {
+    api.publicZones().then(setZones).catch(() => setZones([]));
+  }, []);
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setErr('');
+    setDoneMsg('');
+    const form = new FormData(e.currentTarget);
+    const fullName = String(form.get('fullName') ?? '').trim();
+    const phone = String(form.get('phone') ?? '').trim();
+    const email = String(form.get('email') ?? '').trim();
+    const password = String(form.get('password') ?? '');
+    const restaurantName = String(form.get('restaurantName') ?? '').trim();
+    const zoneId = String(form.get('zoneId') ?? '').trim();
+    const vehicleType = String(form.get('vehicleType') ?? 'BODA_BODA') as 'BODA_BODA' | 'BICYCLE' | 'ON_FOOT';
+
+    setBusy(true);
+    try {
+      await api.submitRoleRequest({
+        fullName,
+        phone,
+        ...(email ? { email } : {}),
+        password,
+        requestedRole,
+        ...(requestedRole === 'VENDOR' ? { restaurantName: restaurantName || undefined, zoneId: zoneId || undefined } : {}),
+        ...(requestedRole === 'DELIVERY_AGENT' ? { vehicleType } : {}),
+      });
+      setDoneMsg(
+        lang === 'en'
+          ? 'Your request has been submitted. An Admin will review and approve your account soon.'
+          : 'Ombi lako limetumwa. Admin atalikagua na kukuidhinisha hivi karibuni.',
+      );
+      (e.currentTarget as HTMLFormElement).reset();
+    } catch (cause) {
+      setErr(cause instanceof Error ? cause.message : (lang === 'en' ? 'Failed to submit request.' : 'Imeshindikana kutuma ombi.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-3">
+      <div className="space-y-1 text-center">
+        <h2 className="font-display text-lg font-extrabold text-text">
+          {lang === 'en' ? 'Request Management Account' : 'Omba Akaunti ya ODA Management'}
+        </h2>
+        <p className="text-xs text-text-muted">
+          {lang === 'en'
+            ? 'Choose your role. Your account will be activated after Admin approval.'
+            : 'Chagua aina ya akaunti. Akaunti itawashwa baada ya idhinisho la Admin.'}
+        </p>
+      </div>
+
+      <label className="block space-y-1 text-xs font-semibold text-text-secondary">
+        <span>{lang === 'en' ? 'Requested role' : 'Aina ya akaunti (Role)'}</span>
+        <select
+          value={requestedRole}
+          onChange={e => setRequestedRole(e.target.value as 'VENDOR' | 'DELIVERY_AGENT' | 'REFERRAL_AGENT')}
+          className="min-h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm font-semibold text-text"
+        >
+          <option value="VENDOR">{lang === 'en' ? 'Vendor (Restaurant)' : 'Vendor (Mgahawa)'}</option>
+          <option value="DELIVERY_AGENT">{lang === 'en' ? 'Delivery Agent (Rider)' : 'Delivery Agent (Msafirishaji)'}</option>
+          <option value="REFERRAL_AGENT">{lang === 'en' ? 'Referral Agent' : 'Wakala wa Rufaa (Referral)'}</option>
+        </select>
+      </label>
+
+      <label className="block space-y-1 text-xs font-semibold text-text-secondary">
+        <span>{lang === 'en' ? 'Full name' : 'Jina kamili'}</span>
+        <input name="fullName" required minLength={2} placeholder="Asha Juma" className="min-h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text" />
+      </label>
+
+      <label className="block space-y-1 text-xs font-semibold text-text-secondary">
+        <span>{lang === 'en' ? 'Phone number' : 'Namba ya simu'}</span>
+        <input name="phone" required placeholder="+2557XXXXXXXX" className="min-h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text" />
+      </label>
+
+      <label className="block space-y-1 text-xs font-semibold text-text-secondary">
+        <span>{lang === 'en' ? 'Email (optional)' : 'Barua pepe (hiari)'}</span>
+        <input name="email" type="email" placeholder="jina@mfano.com" className="min-h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text" />
+      </label>
+
+      {requestedRole === 'VENDOR' && (
+        <div className="space-y-3 rounded-2xl border border-border bg-app-bg p-3">
+          <label className="block space-y-1 text-xs font-semibold text-text-secondary">
+            <span>{lang === 'en' ? 'Restaurant name' : 'Jina la mgahawa'}</span>
+            <input name="restaurantName" required minLength={2} placeholder="Mama Neema Kitchen" className="min-h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text" />
+          </label>
+          {zones.length > 0 && (
+            <label className="block space-y-1 text-xs font-semibold text-text-secondary">
+              <span>{lang === 'en' ? 'Campus / Zone' : 'Eneo / Kampasi'}</span>
+              <select name="zoneId" className="min-h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text">
+                {zones.map(z => <option key={z.id} value={z.id}>{z.name}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
+
+      {requestedRole === 'DELIVERY_AGENT' && (
+        <label className="block space-y-1 text-xs font-semibold text-text-secondary">
+          <span>{lang === 'en' ? 'Vehicle type' : 'Chombo cha usafiri'}</span>
+          <select name="vehicleType" className="min-h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text">
+            <option value="BODA_BODA">Boda Boda</option>
+            <option value="BICYCLE">{lang === 'en' ? 'Bicycle' : 'Baiskeli'}</option>
+            <option value="ON_FOOT">{lang === 'en' ? 'On foot' : 'Kwa miguu'}</option>
+          </select>
+        </label>
+      )}
+
+      <label className="block space-y-1 text-xs font-semibold text-text-secondary">
+        <span>{lang === 'en' ? 'Password (min 8 chars)' : 'Nenosiri (angalau herufi 8)'}</span>
+        <PasswordInput name="password" required minLength={8} className="min-h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text" />
+      </label>
+
+      {err && <p role="alert" className="rounded-xl border border-error/25 bg-error/10 px-3 py-2 text-xs font-semibold text-error">{err}</p>}
+      {doneMsg && <p role="status" className="rounded-xl border border-brand-green/30 bg-brand-green/10 px-3 py-2 text-xs font-semibold text-brand-green">{doneMsg}</p>}
+
+      <button
+        type="submit"
+        disabled={busy}
+        className="min-h-12 w-full rounded-full bg-brand-primary text-sm font-bold text-surface transition-colors hover:bg-brand-green disabled:opacity-60"
+      >
+        {busy ? (lang === 'en' ? 'Submitting…' : 'Inatuma…') : (lang === 'en' ? 'Submit Request' : 'Tuma Ombi la Akaunti')}
+      </button>
+
+      <button
+        type="button"
+        onClick={onBack}
+        className="block min-h-11 w-full text-center text-xs font-bold text-brand-primary underline underline-offset-2"
+      >
+        {lang === 'en' ? 'Back to Sign in' : 'Rudi kwenye Ingia'}
+      </button>
+    </form>
+  );
+}
+
 export default function App() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [route, setRoute] = useState(readRoute);
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(() => !getToken());
   const [loginError, setLoginError] = useState('');
+  const [showRequestForm, setShowRequestForm] = useState(false);
   const [sessionExpiredMsg, setSessionExpiredMsg] = useState(() => consumeSessionExpiredNotice());
   const [forbiddenAlert, setForbiddenAlert] = useState('');
   const [activeTab, setActiveTab] = useState('overview');
@@ -175,7 +321,7 @@ export default function App() {
     role === 'VENDOR' ? ['vendor-overview', 'vendor-orders', 'vendor-menu', 'vendor-reports', 'account']
       : role === 'DELIVERY_AGENT' ? ['delivery-overview', 'delivery', 'delivery-earnings', 'account']
         : role === 'REFERRAL_AGENT' ? ['ref-overview', 'ref-link', 'ref-list', 'ref-wallet', 'account']
-          : ['overview', 'orders', 'users', 'payments', 'referrals', 'alerts', 'zones', ...(role === 'SUPER_ADMIN' ? ['settings'] : []), 'account'];
+          : ['overview', 'orders', 'users', 'payments', 'referrals', 'alerts', 'zones', 'settings', 'account'];
 
   useEffect(() => {
     registerApiAuthHandlers({
@@ -311,51 +457,64 @@ export default function App() {
             </button>
             <LanguageSwitcher variant="light" />
           </div>
-          <div className="space-y-1.5 text-center">
-            <h1 className="font-display text-2xl font-extrabold text-text">{t('login.title')}</h1>
-            <p className="text-xs text-text-muted">{t('login.subtitle')}</p>
-          </div>
-          <form onSubmit={handleLogin} className="space-y-3.5">
-            <label className="block space-y-1 text-xs font-semibold text-text-secondary">
-              <span>{t('login.identifierLabel')}</span>
-              <input
-                name="identifier"
-                required
-                placeholder="admin@oda.example"
-                className="min-h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text"
-              />
-            </label>
-            <label className="block space-y-1 text-xs font-semibold text-text-secondary">
-              <span>{t('login.passwordLabel')}</span>
-              <PasswordInput
-                name="password"
-                required
-                className="min-h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text"
-              />
-            </label>
-            {sessionExpiredMsg && !loginError && (
-              <p role="alert" aria-live="polite" className="rounded-xl border border-warning/50 bg-warning/15 px-3 py-2 text-xs font-semibold text-text">
-                {sessionExpiredMsg}
-              </p>
-            )}
-            {loginError && (
-              <p role="alert" aria-live="assertive" className="rounded-xl border border-error/25 bg-error/10 px-3 py-2 text-xs font-semibold text-error">
-                {loginError}
-              </p>
-            )}
-            <button
-              type="submit"
-              className="min-h-12 w-full rounded-full bg-brand-primary text-sm font-bold text-surface transition-colors hover:bg-brand-green"
-            >
-              {t('login.submit')}
-            </button>
-          </form>
-          <div className="flex items-center gap-3 text-xs font-semibold text-text-muted" role="separator">
-            <span className="h-px flex-1 bg-border" />
-            <span>{t('login.or')}</span>
-            <span className="h-px flex-1 bg-border" />
-          </div>
-          <ManagementGoogleButton onSuccess={finishLogin} onError={setLoginError} />
+          {showRequestForm ? (
+            <RequestAccessForm onBack={() => { setShowRequestForm(false); setLoginError(''); }} />
+          ) : (
+            <>
+              <div className="space-y-1.5 text-center">
+                <h1 className="font-display text-2xl font-extrabold text-text">{t('login.title')}</h1>
+                <p className="text-xs text-text-muted">{t('login.subtitle')}</p>
+              </div>
+              <form onSubmit={handleLogin} className="space-y-3.5">
+                <label className="block space-y-1 text-xs font-semibold text-text-secondary">
+                  <span>{t('login.identifierLabel')}</span>
+                  <input
+                    name="identifier"
+                    required
+                    placeholder="admin@oda.example"
+                    className="min-h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text"
+                  />
+                </label>
+                <label className="block space-y-1 text-xs font-semibold text-text-secondary">
+                  <span>{t('login.passwordLabel')}</span>
+                  <PasswordInput
+                    name="password"
+                    required
+                    className="min-h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text"
+                  />
+                </label>
+                {sessionExpiredMsg && !loginError && (
+                  <p role="alert" aria-live="polite" className="rounded-xl border border-warning/50 bg-warning/15 px-3 py-2 text-xs font-semibold text-text">
+                    {sessionExpiredMsg}
+                  </p>
+                )}
+                {loginError && (
+                  <p role="alert" aria-live="assertive" className="rounded-xl border border-error/25 bg-error/10 px-3 py-2 text-xs font-semibold text-error">
+                    {loginError}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  className="min-h-12 w-full rounded-full bg-brand-primary text-sm font-bold text-surface transition-colors hover:bg-brand-green"
+                >
+                  {t('login.submit')}
+                </button>
+              </form>
+              <div className="flex items-center gap-3 text-xs font-semibold text-text-muted" role="separator">
+                <span className="h-px flex-1 bg-border" />
+                <span>{t('login.or')}</span>
+                <span className="h-px flex-1 bg-border" />
+              </div>
+              <ManagementGoogleButton onSuccess={finishLogin} onError={setLoginError} />
+              <button
+                type="button"
+                onClick={() => { setShowRequestForm(true); setLoginError(''); }}
+                className="min-h-11 w-full rounded-full border border-brand-primary/30 bg-tint text-xs font-bold text-brand-primary transition-colors hover:bg-brand-primary hover:text-surface"
+              >
+                {lang === 'en' ? 'Request Account (Vendor / Delivery / Agent)' : 'Omba Akaunti (Vendor / Delivery / Wakala)'}
+              </button>
+            </>
+          )}
           <button
             type="button"
             onClick={() => navigate('/')}
@@ -454,7 +613,7 @@ function AuthenticatedShell({
               { id: 'referrals', label: t('nav.commissions'), icon: Wallet },
               { id: 'alerts', label: t('nav.alerts'), icon: AlertTriangle },
               { id: 'zones', label: t('nav.zones'), icon: MapPin },
-              ...(user.role === 'SUPER_ADMIN' ? [{ id: 'settings', label: t('nav.settings'), icon: Settings }] : []),
+              { id: 'settings', label: t('nav.settings'), icon: Settings },
               { id: 'account', label: t('nav.profile'), icon: UserCircle },
             ];
 

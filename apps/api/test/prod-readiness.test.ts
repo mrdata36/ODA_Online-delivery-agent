@@ -537,3 +537,166 @@ describe('Password setup for Google and WhatsApp OTP sessions', () => {
     expect(denyRes.body.error.code).toBe('CURRENT_PASSWORD_REQUIRED');
   });
 });
+
+describe('Admin CRUD, Announcements, and Management Role Requests', () => {
+  it('allows public role request creation (inactive pending Admin approval) and notifies via ticket', async () => {
+    const env = parseEnv(baseEnv);
+    const createdTickets: Record<string, unknown>[] = [];
+    let createdUser: Record<string, unknown> | null = null;
+    const tx = {
+      user: {
+        create: async ({ data }: { data: Record<string, unknown> }) => {
+          createdUser = { id: 'u-req-1', ...data };
+          return createdUser;
+        },
+      },
+      campusZone: {
+        findFirst: async () => ({ id: 'z-1', name: 'ATC', deliveryFeeTzs: 1500, isActive: true }),
+      },
+      vendor: { create: async () => ({ id: 'v-1' }) },
+      deliveryAgentProfile: { create: async () => ({ id: 'd-1' }) },
+      referralProfile: { create: async () => ({ id: 'r-1' }) },
+      supportTicket: {
+        create: async ({ data }: { data: Record<string, unknown> }) => {
+          createdTickets.push(data);
+          return { id: 't-1', ...data };
+        },
+      },
+    };
+    const db = {
+      $transaction: async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx),
+      campusZone: { findMany: async () => [{ id: 'z-1', name: 'ATC', deliveryFeeTzs: 1500 }] },
+    } as unknown as PrismaClient;
+    const app = await createApp(db, env);
+
+    const zRes = await request(app).get('/api/public/zones').expect(200);
+    expect(zRes.body.data).toHaveLength(1);
+
+    const res = await request(app)
+      .post('/api/public/role-requests')
+      .send({
+        fullName: 'Asha Vendor',
+        phone: '+255712345678',
+        password: 'StrongPassword1',
+        requestedRole: 'VENDOR',
+        restaurantName: 'Asha Kitchen',
+        zoneId: 'z-1',
+      })
+      .expect(201);
+    expect(res.body.data.status).toBe('PENDING_APPROVAL');
+    expect(createdUser).toMatchObject({ role: 'VENDOR', isActive: false });
+    expect(createdTickets[0]).toMatchObject({ category: 'ROLE_REQUEST', status: 'OPEN' });
+  });
+
+  it('grants ADMIN CRUD for users/announcements/zones while protecting SUPER_ADMIN accounts', async () => {
+    const env = parseEnv(baseEnv);
+    const adminUser = {
+      id: 'adm-1', fullName: 'Admin One', phone: '+255700000010', email: 'a@oda.tz',
+      role: 'ADMIN' as const, avatarUrl: null, payoutPinHash: null, payoutBlockedUntil: null,
+      isActive: true, tokenVersion: 0, createdAt: new Date(), updatedAt: new Date(),
+    };
+    const superTarget = {
+      id: 'sup-1', fullName: 'Super One', phone: '+255700000001', email: 's@oda.tz',
+      role: 'SUPER_ADMIN' as const, isActive: true,
+    };
+    const now = new Date();
+    const tx = {
+      user: {
+        create: async ({ data }: { data: Record<string, unknown> }) => ({ id: 'u-new', ...data, createdAt: now }),
+        update: async ({ data }: { data: Record<string, unknown> }) => ({ id: 'u-new', ...data }),
+      },
+      vendor: { findFirst: async () => null, create: async () => ({}) },
+      deliveryAgentProfile: { upsert: async () => ({}) },
+      referralProfile: { upsert: async () => ({}) },
+      campusZone: { findFirst: async () => ({ id: 'z-1' }) },
+    };
+    const supportTickets: {
+      id: string; category: string; message: string; resolutionNote: string | null;
+      status: string; createdAt: Date; updatedAt: Date;
+    }[] = [];
+    const db = {
+      $transaction: async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx),
+      user: {
+        findUnique: async ({ where }: { where: { id: string } }) => {
+          if (where.id === adminUser.id) return adminUser;
+          if (where.id === superTarget.id) return superTarget;
+          return { id: where.id, role: 'CUSTOMER', fullName: 'Customer', phone: '+255711111111' };
+        },
+        findMany: async () => [{ id: 'u-new' }],
+        delete: async () => ({ id: 'u-new' }),
+      },
+      auditLog: { create: async () => ({ id: 'log-1' }) },
+      supportTicket: {
+        create: async ({ data }: { data: { category: string; message: string; resolutionNote: string; status: string } }) => {
+          const row = { id: 'ann-1', ...data, createdAt: now, updatedAt: now };
+          supportTickets.push(row);
+          return row;
+        },
+        findFirst: async ({ where }: { where: { id: string } }) => supportTickets.find(r => r.id === where.id) ?? null,
+        findMany: async ({ where }: { where: { category?: { startsWith?: string }; NOT?: unknown } }) =>
+          where.category?.startsWith ? supportTickets : [],
+        update: async ({ where, data }: { where: { id: string }; data: Partial<typeof supportTickets[0]> }) => {
+          const row = supportTickets.find(r => r.id === where.id)!;
+          Object.assign(row, data);
+          return row;
+        },
+        delete: async ({ where }: { where: { id: string } }) => {
+          const idx = supportTickets.findIndex(r => r.id === where.id);
+          if (idx >= 0) supportTickets.splice(idx, 1);
+          return { id: where.id };
+        },
+      },
+      userNotification: { createMany: async () => ({ count: 1 }) },
+      campusZone: { delete: async ({ where }: { where: { id: string } }) => ({ id: where.id, name: 'Test Zone' }) },
+    } as unknown as PrismaClient;
+
+    const app = await createApp(db, env);
+    const adminToken = issueToken({ id: adminUser.id, role: 'ADMIN', tokenVersion: 0 }, env, 'password');
+
+    // ADMIN cannot create or modify/delete SUPER_ADMIN.
+    await request(app)
+      .post('/api/admin/users')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ fullName: 'Hack', phone: '+255722222222', password: 'StrongPassword1', role: 'SUPER_ADMIN' })
+      .expect(403);
+    await request(app)
+      .patch(`/api/admin/users/${superTarget.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ fullName: 'Edited' })
+      .expect(403);
+    await request(app)
+      .delete(`/api/admin/users/${superTarget.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(403);
+
+    // ADMIN can CRUD regular users, announcements, and delete zones.
+    await request(app)
+      .post('/api/admin/users')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ fullName: 'New Agent', phone: '+255733333333', password: 'StrongPassword1', role: 'DELIVERY_AGENT', vehicleType: 'BODA_BODA' })
+      .expect(201);
+
+    const annRes = await request(app)
+      .post('/api/admin/announcements')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ title: 'Karibu', message: 'Ofa ya leo 10%', targetRole: 'ALL' })
+      .expect(201);
+    expect(annRes.body.data.recipientCount).toBe(1);
+
+    await request(app)
+      .patch('/api/admin/announcements/ann-1')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ title: 'Karibu Sana', status: 'ARCHIVED' })
+      .expect(200);
+
+    await request(app)
+      .delete('/api/admin/announcements/ann-1')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+
+    await request(app)
+      .delete('/api/admin/zones/z-unused')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+  });
+});

@@ -71,7 +71,7 @@ export async function createApp(db: PrismaClient, env: Env, logger = createLogge
     }
   }
   app.use('/api/health', healthRoutes(db));
-  app.use('/api/public', publicRoutes(db));
+  app.use('/api/public', publicRoutes(db, env));
   app.use('/api/events', eventRoutes(db, env));
   app.use('/api/account', accountRoutes(db, env, storage));
   app.use('/api/auth', (_req, res, next) => {

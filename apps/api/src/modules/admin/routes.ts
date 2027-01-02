@@ -1,12 +1,14 @@
+import { randomBytes } from 'node:crypto';
 import { json, Router } from 'express';
 import { z } from 'zod';
-import type { PrismaClient } from '@prisma/client';
+import { Prisma, type PrismaClient } from '@prisma/client';
 import { normalizePhone, passwordSchema, Role } from '@oda/shared';
 import type { Env } from '../../config/env.js';
 import { asyncHandler, HttpError, send } from '../../lib/http.js';
 import { hashPassword } from '../../lib/password.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
+import { emitOrderEvent } from '../events/routes.js';
 
 const userStatusSchema = z.object({ isActive: z.boolean() }).strict();
 const voidCommissionSchema = z.object({ voidReason: z.string().trim().min(2).max(200) }).strict();
@@ -50,6 +52,83 @@ const leakageActionSchema = z.object({
   action: z.enum(['WARN', 'DOWNRANK', 'SUSPEND']),
   note: z.string().trim().max(240).optional(),
 }).strict();
+const createUserSchema = z.object({
+  fullName: z.string().trim().min(2).max(120),
+  phone: z.string().transform((v, ctx) => {
+    try { return normalizePhone(v); } catch { ctx.addIssue({ code: 'custom', message: 'Namba ya simu si sahihi.' }); return z.NEVER; }
+  }),
+  email: z.string().trim().toLowerCase().email().max(254).nullable().optional(),
+  password: passwordSchema,
+  role: Role,
+  isActive: z.boolean().default(true),
+  restaurantName: z.string().trim().min(2).max(120).optional(),
+  zoneId: z.string().min(1).optional(),
+  vehicleType: z.enum(['BODA_BODA', 'BICYCLE', 'ON_FOOT']).optional(),
+}).strict();
+const updateUserSchema = z.object({
+  fullName: z.string().trim().min(2).max(120).optional(),
+  phone: z.string().transform((v, ctx) => {
+    try { return normalizePhone(v); } catch { ctx.addIssue({ code: 'custom', message: 'Namba ya simu si sahihi.' }); return z.NEVER; }
+  }).optional(),
+  email: z.string().trim().toLowerCase().email().max(254).nullable().optional(),
+  password: passwordSchema.optional(),
+  role: Role.optional(),
+  isActive: z.boolean().optional(),
+}).strict();
+const announcementSchema = z.object({
+  title: z.string().trim().min(2).max(120),
+  message: z.string().trim().min(2).max(800),
+  targetRole: z.enum(['ALL', 'CUSTOMER', 'VENDOR', 'DELIVERY_AGENT', 'REFERRAL_AGENT', 'ADMIN', 'SUPER_ADMIN']).default('ALL'),
+}).strict();
+const updateAnnouncementSchema = z.object({
+  title: z.string().trim().min(2).max(120).optional(),
+  message: z.string().trim().min(2).max(800).optional(),
+  status: z.enum(['ACTIVE', 'ARCHIVED']).optional(),
+}).strict();
+
+function makeVendorSlug(name: string): string {
+  const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32) || 'mgahawa';
+  return `${base}-${randomBytes(3).toString('hex')}`;
+}
+
+function makeRefCode(fullName: string): string {
+  const letters = fullName.replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 4) || 'ODA';
+  const digits = String(randomBytes(2).readUInt16BE(0) % 900 + 100);
+  return `${letters}${digits}`;
+}
+
+async function ensureRoleProfile(
+  tx: Prisma.TransactionClient,
+  user: { id: string; fullName: string; phone: string; role: Role },
+  opts?: { restaurantName?: string; zoneId?: string; vehicleType?: 'BODA_BODA' | 'BICYCLE' | 'ON_FOOT'; approve?: boolean },
+) {
+  if (user.role === 'VENDOR') {
+    const existing = await tx.vendor.findFirst({ where: { ownerId: user.id } });
+    if (!existing) {
+      const zone = opts?.zoneId
+        ? await tx.campusZone.findFirst({ where: { id: opts.zoneId } })
+        : await tx.campusZone.findFirst({ where: { isActive: true }, orderBy: { name: 'asc' } });
+      if (zone) {
+        const name = opts?.restaurantName?.trim() || `${user.fullName} Kitchen`;
+        await tx.vendor.create({
+          data: { ownerId: user.id, name, slug: makeVendorSlug(name), zoneId: zone.id, phone: user.phone, isOpen: false },
+        });
+      }
+    }
+  } else if (user.role === 'DELIVERY_AGENT') {
+    await tx.deliveryAgentProfile.upsert({
+      where: { userId: user.id },
+      update: opts?.vehicleType ? { vehicleType: opts.vehicleType } : {},
+      create: { userId: user.id, vehicleType: opts?.vehicleType ?? 'BODA_BODA', isAvailable: false },
+    });
+  } else if (user.role === 'REFERRAL_AGENT') {
+    await tx.referralProfile.upsert({
+      where: { userId: user.id },
+      update: opts?.approve !== undefined ? { isApproved: opts.approve } : {},
+      create: { userId: user.id, code: makeRefCode(user.fullName), isApproved: opts?.approve ?? true },
+    });
+  }
+}
 
 export function adminPlatformRoutes(db: PrismaClient, env: Env) {
   const router = Router();
@@ -189,13 +268,119 @@ export function adminPlatformRoutes(db: PrismaClient, env: Env) {
     if (targetId === req.user!.id && !isActive) {
       throw new HttpError(400, 'CANNOT_SUSPEND_SELF', 'Huwezi kusimamisha akaunti yako mwenyewe.');
     }
-    const updated = await db.user.update({
-      where: { id: targetId },
-      data: { isActive },
-      select: { id: true, fullName: true, role: true, isActive: true },
+    const existing = await db.user.findUnique({ where: { id: targetId }, select: { id: true, role: true, fullName: true } });
+    if (!existing) throw new HttpError(404, 'USER_NOT_FOUND', 'Mtumiaji hakupatikana.');
+    if (existing.role === 'SUPER_ADMIN' && req.user!.role !== 'SUPER_ADMIN') {
+      throw new HttpError(403, 'FORBIDDEN', 'Ni Super Admin pekee anayeweza kumbadilisha Super Admin.');
+    }
+    const updated = await db.$transaction(async (tx) => {
+      const next = await tx.user.update({
+        where: { id: targetId },
+        data: { isActive, ...(!isActive ? { tokenVersion: { increment: 1 } } : {}) },
+        select: { id: true, fullName: true, role: true, isActive: true },
+      });
+      if (isActive && next.role === 'REFERRAL_AGENT') {
+        await tx.referralProfile.updateMany({ where: { userId: next.id }, data: { isApproved: true, approvedById: req.user!.id } });
+      }
+      return next;
     });
     await writeAudit(req.user!, isActive ? 'RESTORE_USER' : 'SUSPEND_USER', 'User', targetId, `${updated.fullName} (${updated.role})`);
     send(res, updated);
+  }));
+
+  router.post('/users', parseJson, validate(createUserSchema), asyncHandler(async (req, res) => {
+    const body = res.locals.validated as z.infer<typeof createUserSchema>;
+    if (body.role === 'SUPER_ADMIN' && req.user!.role !== 'SUPER_ADMIN') {
+      throw new HttpError(403, 'FORBIDDEN', 'Ni Super Admin pekee anayeweza kumwongeza Super Admin.');
+    }
+    const passwordHash = await hashPassword(body.password, env.BCRYPT_ROUNDS);
+    try {
+      const created = await db.$transaction(async (tx) => {
+        const user = await tx.user.create({
+          data: {
+            fullName: body.fullName,
+            phone: body.phone,
+            email: body.email ?? null,
+            passwordHash,
+            role: body.role,
+            isActive: body.isActive,
+          },
+          select: { id: true, fullName: true, phone: true, email: true, role: true, isActive: true, createdAt: true },
+        });
+        await ensureRoleProfile(tx, user, {
+          restaurantName: body.restaurantName,
+          zoneId: body.zoneId,
+          vehicleType: body.vehicleType,
+          approve: body.isActive,
+        });
+        return user;
+      });
+      await writeAudit(req.user!, 'CREATE_USER', 'User', created.id, `${created.fullName} (${created.role})`);
+      send(res, { ...created, createdAt: created.createdAt.toISOString() }, 201);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new HttpError(409, 'ACCOUNT_EXISTS', 'Namba ya simu au barua pepe hii tayari imesajiliwa.');
+      }
+      throw error;
+    }
+  }));
+
+  router.patch('/users/:id', parseJson, validate(updateUserSchema), asyncHandler(async (req, res) => {
+    const body = res.locals.validated as z.infer<typeof updateUserSchema>;
+    const targetId = String(req.params.id);
+    const existing = await db.user.findUnique({ where: { id: targetId }, select: { id: true, role: true, fullName: true, phone: true } });
+    if (!existing) throw new HttpError(404, 'USER_NOT_FOUND', 'Mtumiaji hakupatikana.');
+    if ((existing.role === 'SUPER_ADMIN' || body.role === 'SUPER_ADMIN') && req.user!.role !== 'SUPER_ADMIN') {
+      throw new HttpError(403, 'FORBIDDEN', 'Ni Super Admin pekee anayeweza kumbadilisha Super Admin.');
+    }
+    const passwordHash = body.password ? await hashPassword(body.password, env.BCRYPT_ROUNDS) : undefined;
+    try {
+      const updated = await db.$transaction(async (tx) => {
+        const user = await tx.user.update({
+          where: { id: targetId },
+          data: {
+            ...(body.fullName !== undefined ? { fullName: body.fullName } : {}),
+            ...(body.phone !== undefined ? { phone: body.phone } : {}),
+            ...(body.email !== undefined ? { email: body.email } : {}),
+            ...(body.role !== undefined ? { role: body.role } : {}),
+            ...(body.isActive !== undefined ? { isActive: body.isActive } : {}),
+            ...(passwordHash ? { passwordHash, tokenVersion: { increment: 1 } } : {}),
+          },
+          select: { id: true, fullName: true, phone: true, email: true, role: true, isActive: true },
+        });
+        await ensureRoleProfile(tx, user, { approve: user.isActive });
+        return user;
+      });
+      await writeAudit(req.user!, 'UPDATE_USER', 'User', targetId, `${updated.fullName} (${updated.role})`);
+      send(res, updated);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new HttpError(409, 'ACCOUNT_EXISTS', 'Namba ya simu au barua pepe hii tayari inatumika.');
+      }
+      throw error;
+    }
+  }));
+
+  router.delete('/users/:id', asyncHandler(async (req, res) => {
+    const targetId = String(req.params.id);
+    if (targetId === req.user!.id) {
+      throw new HttpError(400, 'CANNOT_DELETE_SELF', 'Huwezi kufuta akaunti yako mwenyewe.');
+    }
+    const existing = await db.user.findUnique({ where: { id: targetId }, select: { id: true, role: true, fullName: true } });
+    if (!existing) throw new HttpError(404, 'USER_NOT_FOUND', 'Mtumiaji hakupatikana.');
+    if (existing.role === 'SUPER_ADMIN' && req.user!.role !== 'SUPER_ADMIN') {
+      throw new HttpError(403, 'FORBIDDEN', 'Ni Super Admin pekee anayeweza kumfuta Super Admin.');
+    }
+    try {
+      await db.user.delete({ where: { id: targetId } });
+      await writeAudit(req.user!, 'DELETE_USER', 'User', targetId, `${existing.fullName} (${existing.role})`);
+      send(res, { id: targetId, deleted: true });
+    } catch {
+      // If user has historical orders/commissions/referrals, safely deactivate & revoke sessions instead.
+      await db.user.update({ where: { id: targetId }, data: { isActive: false, tokenVersion: { increment: 1 } } });
+      await writeAudit(req.user!, 'DEACTIVATE_USER', 'User', targetId, `${existing.fullName} (${existing.role}) — history preserved`);
+      send(res, { id: targetId, deleted: false, deactivated: true });
+    }
   }));
 
   router.patch('/orders/:id/assign', parseJson, validate(assignOrderSchema), asyncHandler(async (req, res) => {
@@ -278,8 +463,121 @@ export function adminPlatformRoutes(db: PrismaClient, env: Env) {
     send(res, zone);
   }));
 
+  router.delete('/zones/:id', asyncHandler(async (req, res) => {
+    const id = String(req.params.id);
+    try {
+      const deleted = await db.campusZone.delete({ where: { id } });
+      await writeAudit(req.user!, 'DELETE_ZONE', 'CampusZone', id, deleted.name);
+      send(res, { id, deleted: true });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+        throw new HttpError(409, 'ZONE_IN_USE', 'Eneo hili linatumika na migahawa au oda. Lizime (Zima) badala ya kulifuta.');
+      }
+      throw error;
+    }
+  }));
+
+  // --- Announcements / Matangazo CRUD (zero-migration: stored in support_tickets + fanned out to user_notifications) ---
+  router.get('/announcements', asyncHandler(async (_req, res) => {
+    const rows = await db.supportTicket.findMany({
+      where: { category: { startsWith: 'ANNOUNCEMENT:' } },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    });
+    send(res, rows.map(r => ({
+      id: r.id,
+      title: r.resolutionNote || 'Tangazo la ODA',
+      message: r.message,
+      targetRole: r.category.replace('ANNOUNCEMENT:', '') || 'ALL',
+      status: r.status,
+      createdAt: r.createdAt.toISOString(),
+      updatedAt: r.updatedAt.toISOString(),
+    })));
+  }));
+
+  router.post('/announcements', parseJson, validate(announcementSchema), asyncHandler(async (req, res) => {
+    const body = res.locals.validated as z.infer<typeof announcementSchema>;
+    const row = await db.supportTicket.create({
+      data: {
+        reporterId: req.user!.id,
+        reporterRole: req.user!.role,
+        category: `ANNOUNCEMENT:${body.targetRole}`,
+        resolutionNote: body.title,
+        message: body.message,
+        status: 'ACTIVE',
+      },
+    });
+    const recipients = await db.user.findMany({
+      where: {
+        isActive: true,
+        ...(body.targetRole !== 'ALL' ? { role: body.targetRole } : {}),
+      },
+      select: { id: true },
+    });
+    if (recipients.length) {
+      await db.userNotification.createMany({
+        data: recipients.map(r => ({
+          userId: r.id,
+          title: body.title,
+          message: body.message,
+          category: 'announcement',
+        })),
+      });
+    }
+    emitOrderEvent({ type: 'ticket.created', title: body.title, message: body.message });
+    await writeAudit(req.user!, 'CREATE_ANNOUNCEMENT', 'Announcement', row.id, `${body.title} -> ${body.targetRole} (${recipients.length})`);
+    send(res, {
+      id: row.id,
+      title: body.title,
+      message: body.message,
+      targetRole: body.targetRole,
+      status: row.status,
+      recipientCount: recipients.length,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    }, 201);
+  }));
+
+  router.patch('/announcements/:id', parseJson, validate(updateAnnouncementSchema), asyncHandler(async (req, res) => {
+    const body = res.locals.validated as z.infer<typeof updateAnnouncementSchema>;
+    const id = String(req.params.id);
+    const existing = await db.supportTicket.findFirst({ where: { id, category: { startsWith: 'ANNOUNCEMENT:' } } });
+    if (!existing) throw new HttpError(404, 'NOT_FOUND', 'Tangazo halikupatikana.');
+    const updated = await db.supportTicket.update({
+      where: { id },
+      data: {
+        ...(body.title !== undefined ? { resolutionNote: body.title } : {}),
+        ...(body.message !== undefined ? { message: body.message } : {}),
+        ...(body.status !== undefined ? { status: body.status } : {}),
+      },
+    });
+    await writeAudit(req.user!, 'UPDATE_ANNOUNCEMENT', 'Announcement', id, body.title ?? existing.resolutionNote ?? undefined);
+    send(res, {
+      id: updated.id,
+      title: updated.resolutionNote || 'Tangazo la ODA',
+      message: updated.message,
+      targetRole: updated.category.replace('ANNOUNCEMENT:', '') || 'ALL',
+      status: updated.status,
+      createdAt: updated.createdAt.toISOString(),
+      updatedAt: updated.updatedAt.toISOString(),
+    });
+  }));
+
+  router.delete('/announcements/:id', asyncHandler(async (req, res) => {
+    const id = String(req.params.id);
+    const existing = await db.supportTicket.findFirst({ where: { id, category: { startsWith: 'ANNOUNCEMENT:' } } });
+    if (!existing) throw new HttpError(404, 'NOT_FOUND', 'Tangazo halikupatikana.');
+    await db.supportTicket.delete({ where: { id } });
+    await writeAudit(req.user!, 'DELETE_ANNOUNCEMENT', 'Announcement', id, existing.resolutionNote ?? undefined);
+    send(res, { id, deleted: true });
+  }));
+
   router.get('/tickets', asyncHandler(async (_req, res) => {
-    const tickets = await db.supportTicket.findMany({ orderBy: { createdAt: 'desc' }, take: 50 });
+    const tickets = await db.supportTicket.findMany({
+      where: { NOT: { category: { startsWith: 'ANNOUNCEMENT:' } } },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    });
     send(res, tickets.map(t => ({ ...t, createdAt: t.createdAt.toISOString(), updatedAt: t.updatedAt.toISOString() })));
   }));
 
@@ -380,19 +678,19 @@ export function adminPlatformRoutes(db: PrismaClient, env: Env) {
     send(res, updated);
   }));
 
-  router.get('/settings', requireRole('SUPER_ADMIN'), asyncHandler(async (_req, res) => {
+  router.get('/settings', asyncHandler(async (_req, res) => {
     const cfg = await db.systemConfig.upsert({ where: { id: 'default' }, update: {}, create: { id: 'default' } });
     send(res, { ...cfg, updatedAt: cfg.updatedAt.toISOString() });
   }));
 
-  router.patch('/settings', requireRole('SUPER_ADMIN'), parseJson, validate(settingsSchema), asyncHandler(async (req, res) => {
+  router.patch('/settings', parseJson, validate(settingsSchema), asyncHandler(async (req, res) => {
     const body = res.locals.validated as z.infer<typeof settingsSchema>;
     const cfg = await db.systemConfig.upsert({ where: { id: 'default' }, update: body, create: { id: 'default', ...body } });
     await writeAudit(req.user!, 'UPDATE_SETTINGS', 'SystemConfig', 'default', JSON.stringify(body));
     send(res, { ...cfg, updatedAt: cfg.updatedAt.toISOString() });
   }));
 
-  router.get('/audit-logs', requireRole('SUPER_ADMIN'), asyncHandler(async (_req, res) => {
+  router.get('/audit-logs', asyncHandler(async (_req, res) => {
     const logs = await db.auditLog.findMany({ orderBy: { createdAt: 'desc' }, take: 100 });
     send(res, logs.map(l => ({ ...l, createdAt: l.createdAt.toISOString() })));
   }));

@@ -1,6 +1,6 @@
 import {
-  AlertTriangle, Bike, CheckCircle2, ClipboardList, Clock3, CreditCard,
-  Download, MapPin, Search, ShieldAlert, Trash2, TrendingUp, UserPlus, Users, Wallet, XCircle,
+  AlertTriangle, Archive, Bike, CheckCircle2, ClipboardList, Clock3, CreditCard,
+  Download, MapPin, Megaphone, Pencil, Search, ShieldAlert, Trash2, TrendingUp, UserPlus, Users, Wallet, XCircle,
 } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ConfirmReasonDialog } from '../components/ConfirmReasonDialog';
@@ -9,7 +9,7 @@ import { PasswordInput } from '../components/PasswordInput';
 import { AreaChartCard, EmptyStatePanel, exportCsv, fmtDate, KpiCard, PaginationControls, StatusPill, tzs } from '../components/Widgets';
 import { useI18n } from '../i18n/LanguageContext';
 import {
-  api, type AdminAgentsResponse, type AdminAlerts, type AdminCommissionRow,
+  api, type AdminAgentsResponse, type AdminAlerts, type AdminAnnouncement, type AdminCommissionRow,
   type AdminOrder, type AdminOverview, type AdminPaymentRow, type AdminPayout, type AdminUserRow,
   type AuditLogRow, type CampusZone, type OrderStatus, type SupportTicket, type SystemSettings, type UserRole,
 } from '../lib/api';
@@ -66,12 +66,17 @@ export function AdminView({
   const [commissions, setCommissions] = useState<AdminCommissionRow[]>([]);
   const [payouts, setPayouts] = useState<AdminPayout[]>([]);
   const [alerts, setAlerts] = useState<AdminAlerts | null>(null);
+  const [announcements, setAnnouncements] = useState<AdminAnnouncement[]>([]);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [zones, setZones] = useState<CampusZone[]>([]);
   const [settings, setSettings] = useState<SystemSettings | null>(null);
   const [logs, setLogs] = useState<AuditLogRow[]>([]);
   const [error, setError] = useState('');
 
+  const [showAddUser, setShowAddUser] = useState(false);
+  const [newUserRole, setNewUserRole] = useState<UserRole>('VENDOR');
+  const [editingUser, setEditingUser] = useState<AdminUserRow | null>(null);
+  const [editingAnnouncement, setEditingAnnouncement] = useState<AdminAnnouncement | null>(null);
   const [assignPick, setAssignPick] = useState<Record<string, string>>({});
   const [payRef, setPayRef] = useState<Record<string, string>>({});
   const [paidNote, setPaidNote] = useState<Record<string, string>>({});
@@ -82,6 +87,9 @@ export function AdminView({
     | { kind: 'reject-payout'; id: string; label: string }
     | { kind: 'void-commission'; id: string; label: string }
     | { kind: 'remove-admin'; id: string; label: string }
+    | { kind: 'delete-user'; id: string; label: string }
+    | { kind: 'delete-zone'; id: string; label: string }
+    | { kind: 'delete-announcement'; id: string; label: string }
     | null
   >(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
@@ -104,11 +112,19 @@ export function AdminView({
       setOverview(ov); setOrders(o); setDeliveryAgents(da); setUsers(u);
       setPayments(pay); setAgentsData(ag); setCommissions(cm); setPayouts(py);
       setAlerts(al); setTickets(tk); setZones(zn);
+      const [annRes, cfgRes, lgRes] = await Promise.allSettled([
+        api.announcements(),
+        api.settings(),
+        api.auditLogs(),
+      ]);
+      if (annRes.status === 'fulfilled') setAnnouncements(annRes.value);
+      if (cfgRes.status === 'fulfilled') setSettings(cfgRes.value);
+      if (lgRes.status === 'fulfilled') setLogs(lgRes.value);
       if (isSuper) {
-        const [cfg, lg, adm, sup] = await Promise.all([
-          api.settings(), api.auditLogs(), api.users('ADMIN'), api.users('SUPER_ADMIN'),
-        ]);
-        setSettings(cfg); setLogs(lg); setAdmins([...sup, ...adm]);
+        const [admRes, supRes] = await Promise.allSettled([api.users('ADMIN'), api.users('SUPER_ADMIN')]);
+        if (admRes.status === 'fulfilled' && supRes.status === 'fulfilled') {
+          setAdmins([...supRes.value, ...admRes.value]);
+        }
       }
       setError('');
     } catch (cause) {
@@ -160,6 +176,69 @@ export function AdminView({
       role: (String(form.get('role')) as 'ADMIN' | 'SUPER_ADMIN'),
     }), 'Admin mpya ameongezwa.');
     el.reset();
+  }
+
+  async function addUser(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const el = e.currentTarget;
+    const email = String(form.get('email') ?? '').trim();
+    const restaurantName = String(form.get('restaurantName') ?? '').trim();
+    const zoneId = String(form.get('zoneId') ?? '').trim();
+    const vehicleType = String(form.get('vehicleType') ?? 'BODA_BODA') as 'BODA_BODA' | 'BICYCLE' | 'ON_FOOT';
+    await act(() => api.createUser({
+      fullName: String(form.get('fullName') ?? '').trim(),
+      phone: String(form.get('phone') ?? '').trim(),
+      email: email || null,
+      password: String(form.get('password') ?? ''),
+      role: newUserRole,
+      isActive: form.get('isActive') === 'on',
+      ...(newUserRole === 'VENDOR' ? { restaurantName: restaurantName || undefined, zoneId: zoneId || undefined } : {}),
+      ...(newUserRole === 'DELIVERY_AGENT' ? { vehicleType } : {}),
+    }), 'Mtumiaji mpya ameongezwa.');
+    el.reset();
+    setShowAddUser(false);
+    setUserRoleTab(newUserRole);
+  }
+
+  async function saveEditUser(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!editingUser) return;
+    const form = new FormData(e.currentTarget);
+    const email = String(form.get('email') ?? '').trim();
+    const password = String(form.get('password') ?? '');
+    const roleVal = String(form.get('role') ?? editingUser.role) as UserRole;
+    await act(() => api.updateUser(editingUser.id, {
+      fullName: String(form.get('fullName') ?? '').trim(),
+      phone: String(form.get('phone') ?? '').trim(),
+      email: email || null,
+      role: roleVal,
+      isActive: form.get('isActive') === 'on',
+      ...(password ? { password } : {}),
+    }), 'Taarifa za mtumiaji zimesasishwa.');
+    setEditingUser(null);
+  }
+
+  async function addAnnouncement(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const el = e.currentTarget;
+    const title = String(form.get('title') ?? '').trim();
+    const message = String(form.get('message') ?? '').trim();
+    const targetRole = String(form.get('targetRole') ?? 'ALL') as 'ALL' | UserRole;
+    await act(() => api.createAnnouncement({ title, message, targetRole }), 'Tangazo limechapishwa.');
+    el.reset();
+  }
+
+  async function saveEditAnnouncement(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!editingAnnouncement) return;
+    const form = new FormData(e.currentTarget);
+    await act(() => api.updateAnnouncement(editingAnnouncement.id, {
+      title: String(form.get('title') ?? '').trim(),
+      message: String(form.get('message') ?? '').trim(),
+    }), 'Tangazo limesasishwa.');
+    setEditingAnnouncement(null);
   }
 
   const k = overview?.kpis;
@@ -487,18 +566,32 @@ export function AdminView({
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap gap-2">
-              {([['CUSTOMER', 'Wateja'], ['VENDOR', 'Vendors'], ['DELIVERY_AGENT', 'Delivery Agents'], ['REFERRAL_AGENT', 'Referral Agents']] as [UserRole, string][]).map(([r, label]) => (
+              {([
+                ['CUSTOMER', 'Wateja'],
+                ['VENDOR', 'Vendors'],
+                ['DELIVERY_AGENT', 'Delivery'],
+                ['REFERRAL_AGENT', 'Referral'],
+                ['ADMIN', 'Admins'],
+                ['SUPER_ADMIN', 'Super Admins'],
+              ] as [UserRole, string][]).map(([r, label]) => (
                 <button
                   key={r}
                   type="button"
                   onClick={() => { setUserRoleTab(r); setUserPage(1); }}
-                  className={`min-h-11 rounded-full px-4 text-xs font-bold ${userRoleTab === r ? 'bg-brand-primary text-surface' : 'border border-border bg-surface text-text-secondary hover:bg-tint'}`}
+                  className={`min-h-11 rounded-full px-3.5 text-xs font-bold ${userRoleTab === r ? 'bg-brand-primary text-surface' : 'border border-border bg-surface text-text-secondary hover:bg-tint'}`}
                 >
                   {label}
                 </button>
               ))}
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => { setShowAddUser(v => !v); setEditingUser(null); }}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-brand-primary px-4 text-xs font-bold text-surface hover:bg-brand-green"
+              >
+                <UserPlus size={14} /> {showAddUser ? 'Funga Fomu' : 'Ongeza Mtumiaji'}
+              </button>
               <div className="flex items-center gap-2 rounded-full border border-border bg-surface px-3">
                 <Search size={14} className="text-text-muted" aria-hidden="true" />
                 <input
@@ -507,7 +600,7 @@ export function AdminView({
                   onChange={e => { setUserSearch(e.target.value); setUserPage(1); }}
                   placeholder="Tafuta jina, simu, code…"
                   aria-label="Tafuta watumiaji"
-                  className="min-h-11 w-44 bg-transparent text-xs text-text placeholder:text-text-muted focus:outline-none"
+                  className="min-h-11 w-40 bg-transparent text-xs text-text placeholder:text-text-muted focus:outline-none"
                 />
               </div>
               <select
@@ -518,10 +611,92 @@ export function AdminView({
               >
                 <option value="ALL">Hali zote</option>
                 <option value="ACTIVE">Hai (Active)</option>
-                <option value="SUSPENDED">Imesimamishwa</option>
+                <option value="SUSPENDED">Inasubiri / Imesimamishwa</option>
               </select>
             </div>
           </div>
+
+          {showAddUser && (
+            <form onSubmit={addUser} className="space-y-3 rounded-2xl border border-brand-primary/30 bg-surface p-4 shadow-card">
+              <h3 className="font-display text-sm font-extrabold text-text">Ongeza Mtumiaji Mpya</h3>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <input name="fullName" required minLength={2} placeholder="Jina kamili" className="min-h-11 rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+                <input name="phone" required placeholder="+2557XXXXXXXX" className="min-h-11 rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+                <input name="email" type="email" placeholder="Barua pepe (hiari)" className="min-h-11 rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+                <PasswordInput name="password" required minLength={8} placeholder="Nenosiri (angalau 8)" className="min-h-11 rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+                <select
+                  aria-label="Chagua role"
+                  value={newUserRole}
+                  onChange={e => setNewUserRole(e.target.value as UserRole)}
+                  className="min-h-11 rounded-xl border border-border bg-app-bg px-3 text-sm font-semibold text-text"
+                >
+                  <option value="CUSTOMER">CUSTOMER (Mteja)</option>
+                  <option value="VENDOR">VENDOR (Mgahawa)</option>
+                  <option value="DELIVERY_AGENT">DELIVERY_AGENT (Msafirishaji)</option>
+                  <option value="REFERRAL_AGENT">REFERRAL_AGENT (Wakala wa Rufaa)</option>
+                  <option value="ADMIN">ADMIN</option>
+                  {isSuper && <option value="SUPER_ADMIN">SUPER_ADMIN</option>}
+                </select>
+                {newUserRole === 'VENDOR' && (
+                  <>
+                    <input name="restaurantName" placeholder="Jina la mgahawa" className="min-h-11 rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+                    <select name="zoneId" className="min-h-11 rounded-xl border border-border bg-app-bg px-3 text-sm text-text">
+                      <option value="">Chagua eneo (hiari)</option>
+                      {zones.map(z => <option key={z.id} value={z.id}>{z.name}</option>)}
+                    </select>
+                  </>
+                )}
+                {newUserRole === 'DELIVERY_AGENT' && (
+                  <select name="vehicleType" className="min-h-11 rounded-xl border border-border bg-app-bg px-3 text-sm text-text">
+                    <option value="BODA_BODA">Boda Boda</option>
+                    <option value="BICYCLE">Baiskeli</option>
+                    <option value="ON_FOOT">Kwa miguu</option>
+                  </select>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-text-secondary">
+                  <input type="checkbox" name="isActive" defaultChecked className="size-4 accent-brand-primary" />
+                  <span>Washa akaunti mara moja (Active)</span>
+                </label>
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => setShowAddUser(false)} className="min-h-11 rounded-full border border-border px-4 text-xs font-bold text-text-secondary">Ghairi</button>
+                  <button type="submit" className="min-h-11 rounded-full bg-brand-green px-5 text-xs font-bold text-surface">Hifadhi Mtumiaji</button>
+                </div>
+              </div>
+            </form>
+          )}
+
+          {editingUser && (
+            <form onSubmit={saveEditUser} className="space-y-3 rounded-2xl border border-brand-accent/40 bg-surface p-4 shadow-card">
+              <div className="flex items-center justify-between">
+                <h3 className="font-display text-sm font-extrabold text-text">Hariri Mtumiaji: {editingUser.fullName}</h3>
+                <button type="button" onClick={() => setEditingUser(null)} className="text-xs font-bold text-text-muted underline">Funga</button>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <input name="fullName" required minLength={2} defaultValue={editingUser.fullName} placeholder="Jina kamili" className="min-h-11 rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+                <input name="phone" required defaultValue={editingUser.phone} placeholder="+2557XXXXXXXX" className="min-h-11 rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+                <input name="email" type="email" defaultValue={editingUser.email ?? ''} placeholder="Barua pepe (hiari)" className="min-h-11 rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+                <select name="role" defaultValue={editingUser.role} className="min-h-11 rounded-xl border border-border bg-app-bg px-3 text-sm font-semibold text-text">
+                  <option value="CUSTOMER">CUSTOMER</option>
+                  <option value="VENDOR">VENDOR</option>
+                  <option value="DELIVERY_AGENT">DELIVERY_AGENT</option>
+                  <option value="REFERRAL_AGENT">REFERRAL_AGENT</option>
+                  <option value="ADMIN">ADMIN</option>
+                  {isSuper && <option value="SUPER_ADMIN">SUPER_ADMIN</option>}
+                </select>
+                <PasswordInput name="password" minLength={8} placeholder="Nenosiri jipya (hiari)" className="min-h-11 rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+                <label className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-text-secondary">
+                  <input type="checkbox" name="isActive" defaultChecked={editingUser.isActive} className="size-4 accent-brand-primary" />
+                  <span>Akaunti Hai (Active)</span>
+                </label>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setEditingUser(null)} className="min-h-11 rounded-full border border-border px-4 text-xs font-bold text-text-secondary">Ghairi</button>
+                <button type="submit" className="min-h-11 rounded-full bg-brand-primary px-5 text-xs font-bold text-surface">Sasisha</button>
+              </div>
+            </form>
+          )}
 
           {/* Mobile cards (< 768px) */}
           <div className="space-y-3 md:hidden">
@@ -580,13 +755,33 @@ export function AdminView({
                         {refProf.isApproved ? 'Sitisha Code' : 'Idhinisha'}
                       </button>
                     )}
+                    {(isSuper || u.role !== 'SUPER_ADMIN') && (
+                      <button
+                        type="button"
+                        onClick={() => { setEditingUser(u); setShowAddUser(false); }}
+                        className="inline-flex min-h-11 items-center justify-center gap-1 rounded-full border border-border bg-app-bg px-3 text-xs font-bold text-brand-primary"
+                      >
+                        <Pencil size={13} /> Hariri
+                      </button>
+                    )}
                     <button
                       type="button"
+                      disabled={!isSuper && u.role === 'SUPER_ADMIN'}
                       onClick={() => void act(() => api.setUserStatus(u.id, !u.isActive), `${u.fullName} imesasishwa.`)}
-                      className={`min-h-11 flex-1 rounded-full px-3 text-xs font-bold ${u.isActive ? 'border border-error/40 text-error' : 'bg-brand-green text-surface'}`}
+                      className={`min-h-11 flex-1 rounded-full px-3 text-xs font-bold disabled:opacity-40 ${u.isActive ? 'border border-error/40 text-error' : 'bg-brand-green text-surface'}`}
                     >
-                      {u.isActive ? 'Suspend' : 'Restore'}
+                      {u.isActive ? 'Suspend' : 'Kubali'}
                     </button>
+                    {(isSuper || u.role !== 'SUPER_ADMIN') && (
+                      <button
+                        type="button"
+                        aria-label={`Futa ${u.fullName}`}
+                        onClick={() => setConfirmAction({ kind: 'delete-user', id: u.id, label: u.fullName })}
+                        className="grid size-11 shrink-0 place-items-center rounded-full border border-error/40 text-error hover:bg-error/10"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
                   </div>
                 </article>
               );
@@ -654,13 +849,33 @@ export function AdminView({
                               {refProf.isApproved ? 'Sitisha Code' : 'Idhinisha'}
                             </button>
                           )}
+                          {(isSuper || u.role !== 'SUPER_ADMIN') && (
+                            <button
+                              type="button"
+                              onClick={() => { setEditingUser(u); setShowAddUser(false); }}
+                              className="inline-flex min-h-11 items-center gap-1 rounded-full border border-border bg-app-bg px-3 text-xs font-bold text-brand-primary hover:bg-tint"
+                            >
+                              <Pencil size={13} /> Hariri
+                            </button>
+                          )}
                           <button
                             type="button"
+                            disabled={!isSuper && u.role === 'SUPER_ADMIN'}
                             onClick={() => void act(() => api.setUserStatus(u.id, !u.isActive), `${u.fullName} imesasishwa.`)}
-                            className={`min-h-11 rounded-full px-3 text-xs font-bold ${u.isActive ? 'border border-error/40 text-error' : 'bg-brand-green text-surface'}`}
+                            className={`min-h-11 rounded-full px-3 text-xs font-bold disabled:opacity-40 ${u.isActive ? 'border border-error/40 text-error' : 'bg-brand-green text-surface'}`}
                           >
-                            {u.isActive ? 'Suspend' : 'Restore'}
+                            {u.isActive ? 'Suspend' : 'Kubali'}
                           </button>
+                          {(isSuper || u.role !== 'SUPER_ADMIN') && (
+                            <button
+                              type="button"
+                              aria-label={`Futa ${u.fullName}`}
+                              onClick={() => setConfirmAction({ kind: 'delete-user', id: u.id, label: u.fullName })}
+                              className="grid size-11 place-items-center rounded-full border border-error/40 text-error hover:bg-error/10"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -971,9 +1186,88 @@ export function AdminView({
         </div>
       )}
 
-      {/* 6. MSAADA & UFUATILIAJI WA UVUJAJI */}
+      {/* 6. MATANGAZO, MSAADA & UFUATILIAJI WA UVUJAJI */}
       {section === 'alerts' && (
         <div className="grid gap-4 md:grid-cols-2">
+          <div className="space-y-3 rounded-2xl border border-border bg-surface p-5 shadow-card md:col-span-2">
+            <h3 className="flex items-center gap-2 text-sm font-bold text-text">
+              <Megaphone size={16} className="text-brand-primary" /> Matangazo (Announcements)
+            </h3>
+            <form onSubmit={addAnnouncement} className="grid gap-2.5 sm:grid-cols-3">
+              <input name="title" required minLength={2} placeholder="Kichwa cha tangazo" className="min-h-11 rounded-xl border border-border bg-app-bg px-3 text-sm text-text sm:col-span-2" />
+              <select name="targetRole" className="min-h-11 rounded-xl border border-border bg-app-bg px-3 text-sm font-semibold text-text">
+                <option value="ALL">Wote (ALL)</option>
+                <option value="CUSTOMER">Wateja (CUSTOMER)</option>
+                <option value="VENDOR">Vendors</option>
+                <option value="DELIVERY_AGENT">Delivery Agents</option>
+                <option value="REFERRAL_AGENT">Referral Agents</option>
+                <option value="ADMIN">Admins</option>
+                {isSuper && <option value="SUPER_ADMIN">Super Admins</option>}
+              </select>
+              <textarea name="message" required minLength={2} rows={2} placeholder="Ujumbe wa tangazo…" className="rounded-xl border border-border bg-app-bg p-3 text-sm text-text sm:col-span-2" />
+              <button type="submit" className="min-h-11 self-end rounded-full bg-brand-primary px-5 text-xs font-bold text-surface hover:bg-brand-green">
+                Chapisha Tangazo
+              </button>
+            </form>
+
+            {editingAnnouncement && (
+              <form onSubmit={saveEditAnnouncement} className="space-y-2 rounded-xl border border-brand-accent/40 bg-app-bg p-3">
+                <div className="flex items-center justify-between text-xs font-bold text-text">
+                  <span>Hariri Tangazo</span>
+                  <button type="button" onClick={() => setEditingAnnouncement(null)} className="text-text-muted underline">Funga</button>
+                </div>
+                <input name="title" required minLength={2} defaultValue={editingAnnouncement.title} className="min-h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text" />
+                <textarea name="message" required minLength={2} rows={2} defaultValue={editingAnnouncement.message} className="w-full rounded-xl border border-border bg-surface p-3 text-sm text-text" />
+                <div className="flex justify-end gap-2">
+                  <button type="button" onClick={() => setEditingAnnouncement(null)} className="min-h-11 rounded-full border border-border px-4 text-xs font-bold text-text-secondary">Ghairi</button>
+                  <button type="submit" className="min-h-11 rounded-full bg-brand-green px-4 text-xs font-bold text-surface">Hifadhi</button>
+                </div>
+              </form>
+            )}
+
+            <div className="divide-y divide-border">
+              {!announcements.length ? (
+                <p className="py-2 text-xs text-text-muted">Hakuna matangazo yaliyochapishwa bado.</p>
+              ) : announcements.map(an => (
+                <div key={an.id} className="flex flex-wrap items-start justify-between gap-2 py-3 text-xs">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-text">{an.title}</span>
+                      <span className="rounded-full bg-tint px-2 py-0.5 text-[10px] font-bold text-brand-primary">{an.targetRole}</span>
+                      <StatusPill status={an.status === 'ACTIVE' ? 'AVAILABLE' : 'SUSPENDED'} />
+                    </div>
+                    <p className="text-text-secondary">{an.message}</p>
+                    <p className="text-[11px] text-text-muted">{fmtDate(an.createdAt)}</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setEditingAnnouncement(an)}
+                      className="inline-flex min-h-11 items-center gap-1 rounded-full border border-border px-3 font-bold text-brand-primary hover:bg-tint"
+                    >
+                      <Pencil size={13} /> Hariri
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void act(() => api.updateAnnouncement(an.id, { status: an.status === 'ACTIVE' ? 'ARCHIVED' : 'ACTIVE' }), 'Hali ya tangazo imesasishwa.')}
+                      className="inline-flex min-h-11 items-center gap-1 rounded-full border border-border px-3 font-bold text-text-secondary"
+                    >
+                      <Archive size={13} /> {an.status === 'ACTIVE' ? 'Hifadhi' : 'Washa'}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Futa tangazo ${an.title}`}
+                      onClick={() => setConfirmAction({ kind: 'delete-announcement', id: an.id, label: an.title })}
+                      className="grid size-11 place-items-center rounded-full border border-error/40 text-error hover:bg-error/10"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
           <div className="space-y-2 rounded-2xl border border-border bg-surface p-4 shadow-card">
             <h3 className="flex items-center gap-2 text-sm font-bold text-text"><AlertTriangle size={16} className="text-brand-gold" /> Oda Zilizochelewa</h3>
             {[...(alerts?.delayedPending ?? []), ...(alerts?.delayedReady ?? []), ...(alerts?.delayedTransit ?? [])].length === 0
@@ -1002,10 +1296,24 @@ export function AdminView({
             {!tickets.length ? <p className="text-xs text-text-muted">Hakuna tiketi kwa sasa.</p> : tickets.map(t => (
               <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-2.5 text-xs last:border-0">
                 <div>
-                  <p className="font-bold text-text">{t.category} ({t.reporterRole})</p>
+                  <p className="flex flex-wrap items-center gap-2 font-bold text-text">
+                    <span>{t.category} ({t.reporterRole})</span>
+                    {t.category === 'ROLE_REQUEST' && (
+                      <span className="rounded-full bg-brand-gold/30 px-2 py-0.5 text-[10px] font-bold text-text">Ombi la Akaunti</span>
+                    )}
+                  </p>
                   <p className="text-text-muted">{t.message} · {fmtDate(t.createdAt)}{t.resolutionNote ? ` · Jibu: ${t.resolutionNote}` : ''}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                  {t.category === 'ROLE_REQUEST' && onNavigate && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('users')}
+                      className="min-h-11 rounded-full bg-brand-primary px-3 font-bold text-surface"
+                    >
+                      Fungua Watumiaji
+                    </button>
+                  )}
                   <StatusPill status={t.status} />
                   {t.status !== 'RESOLVED' ? (
                     <>
@@ -1073,6 +1381,14 @@ export function AdminView({
                   >
                     {z.isActive ? 'Zima' : 'Washa'}
                   </button>
+                  <button
+                    type="button"
+                    aria-label={`Futa ${z.name}`}
+                    onClick={() => setConfirmAction({ kind: 'delete-zone', id: z.id, label: z.name })}
+                    className="grid size-11 shrink-0 place-items-center rounded-full border border-error/40 text-error hover:bg-error/10"
+                  >
+                    <Trash2 size={14} />
+                  </button>
                 </div>
               </div>
             ))}
@@ -1080,11 +1396,11 @@ export function AdminView({
         </div>
       )}
 
-      {/* 8. SUPER ADMIN PEKEE */}
-      {section === 'settings' && isSuper && (
+      {/* 8. MIPANGILIO & AUDIT LOGS (ADMIN & SUPER_ADMIN) */}
+      {section === 'settings' && (
         <div className="grid gap-4 lg:grid-cols-2">
           <form onSubmit={saveSettings} className="space-y-3 rounded-2xl border border-border bg-surface p-5 shadow-card">
-            <h3 className="text-base font-bold text-text">Mipangilio ya Mfumo (Super Admin)</h3>
+            <h3 className="text-base font-bold text-text">Mipangilio ya Mfumo</h3>
             {settings && [
               ['firstOrderCommissionPct', 'Kamisheni Oda ya Kwanza (%)', settings.firstOrderCommissionPct],
               ['repeatOrderCommissionPct', 'Kamisheni Marudio (%)', settings.repeatOrderCommissionPct],
@@ -1100,47 +1416,51 @@ export function AdminView({
             <button type="submit" className="min-h-11 w-full rounded-full bg-brand-primary text-sm font-bold text-surface">Hifadhi Mipangilio</button>
           </form>
 
-          <form onSubmit={addAdmin} className="space-y-3 rounded-2xl border border-border bg-surface p-5 shadow-card">
-            <h3 className="flex items-center gap-2 text-base font-bold text-text"><UserPlus size={18} className="text-brand-primary" /> Ongeza Admin Mpya</h3>
-            <input name="fullName" required placeholder="Jina kamili" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
-            <input name="phone" required placeholder="+255XXXXXXXXX" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
-            <input name="email" type="email" required placeholder="admin2@oda.example" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
-            <PasswordInput name="password" required minLength={8} placeholder="Nenosiri" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
-            <select name="role" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text"><option value="ADMIN">ADMIN</option><option value="SUPER_ADMIN">SUPER_ADMIN</option></select>
-            <button type="submit" className="min-h-11 w-full rounded-full bg-brand-green text-sm font-bold text-surface">Unda Admin</button>
-          </form>
+          {isSuper && (
+            <>
+              <form onSubmit={addAdmin} className="space-y-3 rounded-2xl border border-border bg-surface p-5 shadow-card">
+                <h3 className="flex items-center gap-2 text-base font-bold text-text"><UserPlus size={18} className="text-brand-primary" /> Ongeza Admin Mpya</h3>
+                <input name="fullName" required placeholder="Jina kamili" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+                <input name="phone" required placeholder="+255XXXXXXXXX" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+                <input name="email" type="email" required placeholder="admin2@oda.example" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+                <PasswordInput name="password" required minLength={8} placeholder="Nenosiri" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+                <select name="role" className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text"><option value="ADMIN">ADMIN</option><option value="SUPER_ADMIN">SUPER_ADMIN</option></select>
+                <button type="submit" className="min-h-11 w-full rounded-full bg-brand-green text-sm font-bold text-surface">Unda Admin</button>
+              </form>
 
-          <div className="space-y-2 rounded-2xl border border-border bg-surface p-5 shadow-card lg:col-span-2">
-            <h3 className="text-base font-bold text-text">Usimamizi wa Admins</h3>
-            <div className="divide-y divide-border text-sm">
-              {!admins.length && <p className="py-2 text-xs text-text-muted">Hakuna admins waliopatikana.</p>}
-              {admins.map(a => (
-                <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                  <div>
-                    <p className="font-bold text-text">{a.fullName} <span className="text-xs font-normal text-text-muted">({a.email ?? a.phone})</span></p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <select
-                      aria-label={`Role ya ${a.fullName}`}
-                      value={a.role}
-                      onChange={e => void act(() => api.changeRole(a.id, e.target.value as UserRole), `Role ya ${a.fullName} imebadilishwa.`)}
-                      className="min-h-11 rounded-full border border-border bg-app-bg px-3 text-xs font-bold text-text"
-                    >
-                      <option value="ADMIN">ADMIN</option>
-                      <option value="SUPER_ADMIN">SUPER_ADMIN</option>
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmAction({ kind: 'remove-admin', id: a.id, label: a.fullName })}
-                      className="inline-flex min-h-11 items-center gap-1 rounded-full border border-error/40 px-3 text-xs font-bold text-error hover:bg-error/10"
-                    >
-                      <Trash2 size={13} /> Ondoa
-                    </button>
-                  </div>
+              <div className="space-y-2 rounded-2xl border border-border bg-surface p-5 shadow-card lg:col-span-2">
+                <h3 className="text-base font-bold text-text">Usimamizi wa Admins</h3>
+                <div className="divide-y divide-border text-sm">
+                  {!admins.length && <p className="py-2 text-xs text-text-muted">Hakuna admins waliopatikana.</p>}
+                  {admins.map(a => (
+                    <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                      <div>
+                        <p className="font-bold text-text">{a.fullName} <span className="text-xs font-normal text-text-muted">({a.email ?? a.phone})</span></p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <select
+                          aria-label={`Role ya ${a.fullName}`}
+                          value={a.role}
+                          onChange={e => void act(() => api.changeRole(a.id, e.target.value as UserRole), `Role ya ${a.fullName} imebadilishwa.`)}
+                          className="min-h-11 rounded-full border border-border bg-app-bg px-3 text-xs font-bold text-text"
+                        >
+                          <option value="ADMIN">ADMIN</option>
+                          <option value="SUPER_ADMIN">SUPER_ADMIN</option>
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmAction({ kind: 'remove-admin', id: a.id, label: a.fullName })}
+                          className="inline-flex min-h-11 items-center gap-1 rounded-full border border-error/40 px-3 text-xs font-bold text-error hover:bg-error/10"
+                        >
+                          <Trash2 size={13} /> Ondoa
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          </div>
+              </div>
+            </>
+          )}
 
           <div className="space-y-2 rounded-2xl border border-border bg-surface p-5 shadow-card lg:col-span-2">
             <h3 className="text-base font-bold text-text">Audit Logs</h3>
@@ -1162,21 +1482,29 @@ export function AdminView({
             confirmAction.kind === 'cancel-order' ? `Ghairi Oda ${confirmAction.label}`
               : confirmAction.kind === 'reject-payout' ? `Kataa Payout ${confirmAction.label}`
                 : confirmAction.kind === 'void-commission' ? `Futa Kamisheni ${confirmAction.label}`
-                  : `Ondoa Admin ${confirmAction.label}`
+                  : confirmAction.kind === 'delete-user' ? `Futa Mtumiaji ${confirmAction.label}`
+                    : confirmAction.kind === 'delete-zone' ? `Futa Eneo ${confirmAction.label}`
+                      : confirmAction.kind === 'delete-announcement' ? `Futa Tangazo ${confirmAction.label}`
+                        : `Ondoa Admin ${confirmAction.label}`
           }
           description={
             confirmAction.kind === 'cancel-order' ? 'Oda hii itaghairiwa na mteja/vendor wataarifiwa.'
               : confirmAction.kind === 'reject-payout' ? 'Fedha zitarudishwa kwenye salio la AVAILABLE la wakala.'
                 : confirmAction.kind === 'void-commission' ? 'Kamisheni hii itawekwa VOIDED na haitalipwa.'
-                  : 'Admin huyu atapoteza ufikiaji wa Management Portal.'
+                  : confirmAction.kind === 'delete-user' ? 'Ikiwa mtumiaji ana historia ya oda/kamisheni, akaunti yake itazimwa badala ya kufutwa.'
+                    : confirmAction.kind === 'delete-zone' ? 'Eneo litaondolewa kabisa iwapo halina migahawa au oda zinazolitumia.'
+                      : confirmAction.kind === 'delete-announcement' ? 'Tangazo hili litaondolewa kabisa.'
+                        : 'Admin huyu atapoteza ufikiaji wa Management Portal.'
           }
           confirmLabel={
             confirmAction.kind === 'cancel-order' ? 'Thibitisha Ghairi'
               : confirmAction.kind === 'reject-payout' ? 'Thibitisha Kataa'
                 : confirmAction.kind === 'void-commission' ? 'Weka VOIDED'
-                  : 'Thibitisha Ondoa'
+                  : confirmAction.kind === 'delete-user' || confirmAction.kind === 'delete-zone' || confirmAction.kind === 'delete-announcement'
+                    ? 'Thibitisha Futa'
+                    : 'Thibitisha Ondoa'
           }
-          reasonRequired={confirmAction.kind !== 'remove-admin'}
+          reasonRequired={confirmAction.kind === 'cancel-order' || confirmAction.kind === 'reject-payout' || confirmAction.kind === 'void-commission'}
           busy={confirmBusy}
           onClose={() => setConfirmAction(null)}
           onConfirm={async reason => {
@@ -1188,6 +1516,12 @@ export function AdminView({
                 await act(() => api.updatePayout(confirmAction.id, 'REJECTED', reason), 'Payout imekataliwa.');
               } else if (confirmAction.kind === 'void-commission') {
                 await act(() => api.voidCommission(confirmAction.id, reason), 'Kamisheni imewekwa VOIDED.');
+              } else if (confirmAction.kind === 'delete-user') {
+                await act(() => api.deleteUser(confirmAction.id), `${confirmAction.label} ameshughulikiwa.`);
+              } else if (confirmAction.kind === 'delete-zone') {
+                await act(() => api.deleteZone(confirmAction.id), `${confirmAction.label} limefutwa.`);
+              } else if (confirmAction.kind === 'delete-announcement') {
+                await act(() => api.deleteAnnouncement(confirmAction.id), 'Tangazo limefutwa.');
               } else {
                 await act(() => api.removeAdmin(confirmAction.id), `${confirmAction.label} ameondolewa.`);
               }

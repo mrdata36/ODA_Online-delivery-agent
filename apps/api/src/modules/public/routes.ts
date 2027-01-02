@@ -1,7 +1,39 @@
-import { Router } from 'express';
-import type { PrismaClient } from '@prisma/client';
+import { randomBytes } from 'node:crypto';
+import { json, Router } from 'express';
+import rateLimit from 'express-rate-limit';
+import { z } from 'zod';
+import { Prisma, type PrismaClient } from '@prisma/client';
+import { normalizePhone, passwordSchema } from '@oda/shared';
+import type { Env } from '../../config/env.js';
 import { firstNameOnly } from '../../lib/antiLeakage.js';
-import { asyncHandler, send } from '../../lib/http.js';
+import { asyncHandler, HttpError, send } from '../../lib/http.js';
+import { hashPassword } from '../../lib/password.js';
+import { validate } from '../../middleware/validate.js';
+import { emitOrderEvent } from '../events/routes.js';
+
+const roleRequestSchema = z.object({
+  fullName: z.string().trim().min(2).max(120),
+  phone: z.string().transform((v, ctx) => {
+    try { return normalizePhone(v); } catch { ctx.addIssue({ code: 'custom', message: 'Namba ya simu si sahihi.' }); return z.NEVER; }
+  }),
+  email: z.string().trim().toLowerCase().email().max(254).optional(),
+  password: passwordSchema,
+  requestedRole: z.enum(['VENDOR', 'DELIVERY_AGENT', 'REFERRAL_AGENT']),
+  restaurantName: z.string().trim().min(2).max(120).optional(),
+  zoneId: z.string().min(1).optional(),
+  vehicleType: z.enum(['BODA_BODA', 'BICYCLE', 'ON_FOOT']).optional(),
+}).strict();
+
+function makeSlug(name: string): string {
+  const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32) || 'mgahawa';
+  return `${base}-${randomBytes(3).toString('hex')}`;
+}
+
+function makeReferralCode(fullName: string): string {
+  const letters = fullName.replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 4) || 'ODA';
+  const digits = String(randomBytes(2).readUInt16BE(0) % 900 + 100);
+  return `${letters}${digits}`;
+}
 
 export type PublicPerformer = {
   id: string;
@@ -16,8 +48,101 @@ export type PublicPerformer = {
   metricLabel: string;
 };
 
-export function publicRoutes(db: PrismaClient) {
+export function publicRoutes(db: PrismaClient, env?: Env) {
   const router = Router();
+  const parseJson = json({ limit: '16kb', inflate: false });
+  const requestLimiter = rateLimit({
+    windowMs: 15 * 60_000,
+    limit: 15,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { success: false, error: { code: 'RATE_LIMITED', message: 'Umejaribu mara nyingi. Tafadhali subiri kidogo kisha jaribu tena.', details: [] } },
+  });
+
+  // Public list of active delivery zones (used by Vendor access request form).
+  router.get('/zones', asyncHandler(async (_req, res) => {
+    const zones = await db.campusZone.findMany({
+      where: { isActive: true },
+      orderBy: { name: 'asc' },
+      select: { id: true, name: true, deliveryFeeTzs: true },
+    });
+    send(res, zones);
+  }));
+
+  // Public management access request (creates inactive account pending Admin approval).
+  router.post('/role-requests', requestLimiter, parseJson, validate(roleRequestSchema), asyncHandler(async (_req, res) => {
+    const body = res.locals.validated as z.infer<typeof roleRequestSchema>;
+    const passwordHash = await hashPassword(body.password, env?.BCRYPT_ROUNDS ?? 12);
+    try {
+      const created = await db.$transaction(async (tx) => {
+        const user = await tx.user.create({
+          data: {
+            fullName: body.fullName,
+            phone: body.phone,
+            email: body.email ?? null,
+            passwordHash,
+            role: body.requestedRole,
+            isActive: false,
+          },
+          select: { id: true, fullName: true, phone: true, email: true, role: true, isActive: true },
+        });
+        if (body.requestedRole === 'VENDOR') {
+          const zone = body.zoneId
+            ? await tx.campusZone.findFirst({ where: { id: body.zoneId, isActive: true } })
+            : await tx.campusZone.findFirst({ where: { isActive: true }, orderBy: { name: 'asc' } });
+          if (!zone) throw new HttpError(400, 'ZONE_NOT_FOUND', 'Hakuna eneo (zone) lililochaguliwa. Wasiliana na Admin.');
+          const vendorName = body.restaurantName?.trim() || `${body.fullName} Kitchen`;
+          await tx.vendor.create({
+            data: {
+              ownerId: user.id,
+              name: vendorName,
+              slug: makeSlug(vendorName),
+              zoneId: zone.id,
+              phone: body.phone,
+              isOpen: false,
+            },
+          });
+        } else if (body.requestedRole === 'DELIVERY_AGENT') {
+          await tx.deliveryAgentProfile.create({
+            data: {
+              userId: user.id,
+              vehicleType: body.vehicleType ?? 'BODA_BODA',
+              isAvailable: false,
+            },
+          });
+        } else if (body.requestedRole === 'REFERRAL_AGENT') {
+          await tx.referralProfile.create({
+            data: {
+              userId: user.id,
+              code: makeReferralCode(body.fullName),
+              isApproved: false,
+            },
+          });
+        }
+        await tx.supportTicket.create({
+          data: {
+            reporterId: user.id,
+            reporterRole: user.role,
+            category: 'ROLE_REQUEST',
+            message: `${user.fullName} (${user.phone}) anaomba akaunti ya ${body.requestedRole}${body.restaurantName ? ` — ${body.restaurantName}` : ''}.`,
+            status: 'OPEN',
+          },
+        });
+        return user;
+      });
+      emitOrderEvent({
+        type: 'ticket.created',
+        title: `Ombi la Akaunti: ${body.requestedRole}`,
+        message: `${created.fullName} (${created.phone}) anasubiri idhinisho lako.`,
+      });
+      send(res, { id: created.id, fullName: created.fullName, role: created.role, status: 'PENDING_APPROVAL' }, 201);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new HttpError(409, 'ACCOUNT_EXISTS', 'Namba ya simu au barua pepe hii tayari imesajiliwa.');
+      }
+      throw error;
+    }
+  }));
 
   // Public aggregate stats only — NEVER expose personal phone numbers or emails.
   router.get('/landing-stats', asyncHandler(async (_req, res) => {
