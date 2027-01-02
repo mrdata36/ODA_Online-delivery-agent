@@ -14,8 +14,9 @@ export function AccountView({
   onUserUpdated: (next: User) => void;
   notify: (msg: string) => void;
 }) {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const fileRef = useRef<HTMLInputElement>(null);
+  const needsPasswordSetup = user.authMethod === 'google' || user.authMethod === 'otp';
   const [fullName, setFullName] = useState(user.fullName);
   const [email, setEmail] = useState(user.email ?? '');
   const [avatarUrl, setAvatarUrl] = useState<string | null>(user.avatarUrl ?? null);
@@ -100,10 +101,16 @@ export function AccountView({
     setSavingPwd(true);
     setError('');
     try {
-      await api.changePassword({ currentPassword, newPassword });
+      await api.changePassword({
+        ...(needsPasswordSetup ? {} : { currentPassword }),
+        newPassword,
+      });
       setCurrentPassword('');
       setNewPassword('');
-      notify(t('account.passwordUpdated'));
+      onUserUpdated({ ...user, authMethod: 'password' });
+      notify(needsPasswordSetup
+        ? (lang === 'en' ? 'Password set! You can now sign in with your password.' : 'Nenosiri limewekwa! Sasa unaweza kuingia kwa nenosiri.')
+        : t('account.passwordUpdated'));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t('account.passwordErr'));
     } finally {
@@ -234,16 +241,40 @@ export function AccountView({
         </form>
 
         <div className="space-y-5">
-          {/* Badili Nenosiri */}
+          {/* Weka / Badili Nenosiri */}
           <form onSubmit={savePassword} className="space-y-3 rounded-2xl border border-border bg-surface p-5 shadow-card">
-            <div className="flex items-center gap-2">
-              <KeyRound size={18} className="text-brand-primary" aria-hidden="true" />
-              <h2 className="font-display text-base font-extrabold text-text">{t('account.changePasswordTitle')}</h2>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <KeyRound size={18} className="text-brand-primary" aria-hidden="true" />
+                <h2 className="font-display text-base font-extrabold text-text">
+                  {needsPasswordSetup
+                    ? (lang === 'en' ? 'Set Password' : 'Weka Nenosiri')
+                    : t('account.changePasswordTitle')}
+                </h2>
+              </div>
+              {needsPasswordSetup && (
+                <span className="rounded-full bg-brand-gold/25 px-2.5 py-0.5 text-[10px] font-bold text-text">
+                  {lang === 'en' ? 'Recommended' : 'Inashauriwa'}
+                </span>
+              )}
             </div>
-            <PasswordInput required value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} placeholder={t('account.currentPassword')} className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+            {needsPasswordSetup && (
+              <p className="text-xs text-text-muted">
+                {lang === 'en'
+                  ? 'You signed in with Google/WhatsApp OTP. Set a password so you can also sign in with email or phone + password later.'
+                  : 'Umeingia kwa Google/WhatsApp OTP. Weka nenosiri ili uweze pia kuingia kwa barua pepe au simu + nenosiri baadaye.'}
+              </p>
+            )}
+            {!needsPasswordSetup && (
+              <PasswordInput required value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} placeholder={t('account.currentPassword')} className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
+            )}
             <PasswordInput required minLength={8} value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder={t('account.newPassword')} className="min-h-11 w-full rounded-xl border border-border bg-app-bg px-3 text-sm text-text" />
             <button type="submit" disabled={savingPwd} className="min-h-11 w-full rounded-full border border-brand-primary bg-surface text-xs font-bold text-brand-primary hover:bg-tint disabled:opacity-50">
-              {t(savingPwd ? 'account.updatingPassword' : 'account.updatePassword')}
+              {savingPwd
+                ? t('account.updatingPassword')
+                : needsPasswordSetup
+                  ? (lang === 'en' ? 'Save Password' : 'Hifadhi Nenosiri')
+                  : t('account.updatePassword')}
             </button>
           </form>
 

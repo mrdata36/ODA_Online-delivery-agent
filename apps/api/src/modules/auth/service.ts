@@ -82,7 +82,7 @@ export function createAuthService(db: PrismaClient, env: Env, dummyHash: string,
           if (referral) await tx.referralAttribution.create({ data: { referredUserId: user.id, referralProfileId: referral.id } });
           return { user, isNewUser: true };
         });
-        return { user: toProfile(result.user), accessToken: issueToken(result.user, env), isNewUser: result.isNewUser };
+        return { user: toProfile(result.user), accessToken: issueToken(result.user, env, 'otp'), isNewUser: result.isNewUser };
       } catch (error) {
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
           throw new HttpError(409, 'ACCOUNT_EXISTS', 'Taarifa hii tayari imesajiliwa.');
@@ -112,7 +112,7 @@ export function createAuthService(db: PrismaClient, env: Env, dummyHash: string,
       const existing = await db.user.findUnique({ where: { email }, select: profileSelect });
       if (existing) {
         if (!existing.isActive) throw new HttpError(403, 'ACCOUNT_INACTIVE', 'Akaunti yako imesimamishwa kwa sasa.');
-        return { user: toProfile(existing), accessToken: issueToken(existing, env), isNewUser: false };
+        return { user: toProfile(existing), accessToken: issueToken(existing, env, 'google'), isNewUser: false };
       }
       const fullName = payload.name?.trim().slice(0, 120) || email.split('@')[0]?.slice(0, 120) || 'Mteja ODA';
       const placeholderPhone = `google:${payload.sub}`;
@@ -143,7 +143,7 @@ export function createAuthService(db: PrismaClient, env: Env, dummyHash: string,
           }
           return created;
         });
-        return { user: toProfile(user), accessToken: issueToken(user, env), isNewUser: true };
+        return { user: toProfile(user), accessToken: issueToken(user, env, 'google'), isNewUser: true };
       } catch (error) {
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
           throw new HttpError(409, 'ACCOUNT_EXISTS', 'Taarifa hii tayari imesajiliwa.');
@@ -195,7 +195,7 @@ export function createAuthService(db: PrismaClient, env: Env, dummyHash: string,
           }
           return user;
         });
-        return { user: toProfile(record), accessToken: issueToken(record, env) };
+        return { user: toProfile(record), accessToken: issueToken(record, env, 'password') };
       } catch (error) {
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
           throw new HttpError(409, 'ACCOUNT_EXISTS', 'Taarifa hii tayari imesajiliwa.');
@@ -209,7 +209,7 @@ export function createAuthService(db: PrismaClient, env: Env, dummyHash: string,
       const valid = await comparePassword(input.password, record?.passwordHash ?? dummyHash);
       if (!record || !valid) throw new HttpError(401, 'INVALID_CREDENTIALS', 'Namba ya simu, barua pepe au nenosiri si sahihi.');
       if (!record.isActive) throw new HttpError(403, 'ACCOUNT_INACTIVE', 'Akaunti yako imesimamishwa kwa sasa.');
-      return { user: toProfile(record), accessToken: issueToken(record, env) };
+      return { user: toProfile(record), accessToken: issueToken(record, env, 'password') };
     },
   };
 }

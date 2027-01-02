@@ -27,7 +27,7 @@ export function authController(service: AuthService) {
     }),
     me: ((req, res) => {
       if (!req.user) throw new HttpError(401, 'UNAUTHORIZED', 'Tafadhali ingia tena kwenye akaunti yako.');
-      send(res, req.user);
+      send(res, { ...req.user, authMethod: req.authMethod ?? null });
     }) satisfies RequestHandler,
   };
 }

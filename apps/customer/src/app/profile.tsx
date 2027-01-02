@@ -1,5 +1,5 @@
-import { Bell, Camera, ChevronRight, FileText, Gift, Globe, Headphones, Heart, LogIn, LogOut, Mail, MapPin, Phone, QrCode, ShieldCheck, UserRound, Users, Wallet } from 'lucide-react';
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { Bell, Camera, ChevronRight, FileText, Gift, Globe, Headphones, Heart, KeyRound, LogIn, LogOut, Mail, MapPin, Phone, QrCode, ShieldCheck, UserRound, Users, Wallet } from 'lucide-react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { LanguageSwitcher, useI18n } from '../i18n/LanguageContext';
 import { api } from '../lib/api';
@@ -8,7 +8,7 @@ import { paymentOptions } from '../lib/constants';
 import { useCatalog } from './catalog';
 import { isWalletUnlocked, markWalletUnlocked, SecurityUnlockModal } from './SecurityUnlockModal';
 import { useCustomer } from './state';
-import { Empty, ErrorMessage, primary, RestaurantCard, Skeleton, StatusPill } from './ui';
+import { Empty, ErrorMessage, PasswordInput, primary, RestaurantCard, Skeleton, StatusPill } from './ui';
 
 const avatarKey = 'oda-avatar';
 
@@ -28,7 +28,7 @@ function formatMaskedPhone(phone?: string) {
 }
 
 export function Profile() {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const { user, acceptUser, authLoading, authError, retryAuth, logout, campus, favorites, paymentDetails, showToast } = useCustomer();
   const navigate = useNavigate();
   const [avatar, setAvatar] = useState<string>(() => (user?.avatarUrl ? resolveMediaUrl(user.avatarUrl, api.apiUrl) ?? '' : readAvatar()));
@@ -40,8 +40,48 @@ export function Profile() {
   const [avatarError, setAvatarError] = useState('');
   const [showInfo, setShowInfo] = useState(false);
   const [showFavorites, setShowFavorites] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [pwdError, setPwdError] = useState('');
+  const [pwdSaving, setPwdSaving] = useState(false);
   const [unlockModalOpen, setUnlockModalOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const needsPasswordSetup = user?.authMethod === 'google' || user?.authMethod === 'otp';
+
+  async function handleSavePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!user) return;
+    setPwdError('');
+    if (newPassword.length < 8) {
+      setPwdError(lang === 'en' ? 'Password must be at least 8 characters.' : 'Nenosiri lazima liwe na vibambo 8 au zaidi.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPwdError(lang === 'en' ? 'Passwords do not match.' : 'Nenosiri hazifanani.');
+      return;
+    }
+    setPwdSaving(true);
+    try {
+      await api.setPassword({
+        ...(needsPasswordSetup ? {} : { currentPassword }),
+        newPassword,
+      });
+      acceptUser({ ...user, authMethod: 'password' });
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setShowPassword(false);
+      showToast(needsPasswordSetup
+        ? (lang === 'en' ? 'Password set! You can now sign in with it.' : 'Nenosiri limewekwa! Sasa unaweza kuingia nalo.')
+        : (lang === 'en' ? 'Password updated.' : 'Nenosiri limebadilishwa.'));
+    } catch (cause) {
+      setPwdError(cause instanceof Error ? cause.message : (lang === 'en' ? 'Could not save password.' : 'Imeshindikana kuhifadhi nenosiri.'));
+    } finally {
+      setPwdSaving(false);
+    }
+  }
 
   function openWakala() {
     if (!user || isWalletUnlocked(user.id)) {
@@ -277,6 +317,82 @@ export function Profile() {
         <section aria-labelledby="security-group-heading" className="space-y-1.5">
           <h3 id="security-group-heading" className="px-1 text-xs font-extrabold uppercase tracking-wide text-muted">{t('profile.groupSecurity')}</h3>
           <div className="divide-y divide-border/70 overflow-hidden rounded-2xl border border-border/60 bg-surface shadow-sm shadow-text/5">
+            {user && (
+              <div>
+                <button
+                  type="button"
+                  onClick={() => { setShowPassword(open => !open); setPwdError(''); }}
+                  aria-expanded={showPassword}
+                  className="flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left hover:bg-background"
+                >
+                  <KeyRound size={18} className="shrink-0 text-success" aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[14px] font-medium text-text">
+                      {needsPasswordSetup
+                        ? (lang === 'en' ? 'Set Password' : 'Weka Nenosiri')
+                        : (lang === 'en' ? 'Change Password' : 'Badili Nenosiri')}
+                    </span>
+                    <span className="block text-xs text-muted">
+                      {needsPasswordSetup
+                        ? (lang === 'en' ? 'Add a password for future logins' : 'Ongeza nenosiri kwa kuingia baadaye')
+                        : (lang === 'en' ? 'Update your account password' : 'Sasisha nenosiri la akaunti yako')}
+                    </span>
+                  </span>
+                  {needsPasswordSetup && (
+                    <StatusPill tone="warning">{lang === 'en' ? 'Recommended' : 'Weka'}</StatusPill>
+                  )}
+                  <ChevronRight size={17} className={`shrink-0 text-muted transition-transform ${showPassword ? 'rotate-90' : ''}`} aria-hidden="true" />
+                </button>
+                {showPassword && (
+                  <form onSubmit={e => void handleSavePassword(e)} className="space-y-3 border-t border-border/60 bg-background/60 px-4 py-4">
+                    {needsPasswordSetup && (
+                      <p className="text-xs leading-relaxed text-muted">
+                        {lang === 'en'
+                          ? 'You signed in with Google/WhatsApp OTP. Set a password so you can also sign in using email or phone + password.'
+                          : 'Umeingia kwa Google/WhatsApp OTP. Weka nenosiri ili uweze pia kuingia kwa barua pepe au namba ya simu + nenosiri.'}
+                      </p>
+                    )}
+                    {!needsPasswordSetup && (
+                      <PasswordInput
+                        required
+                        value={currentPassword}
+                        onChange={e => setCurrentPassword(e.target.value)}
+                        placeholder={lang === 'en' ? 'Current password' : 'Nenosiri la sasa'}
+                        className="min-h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text"
+                      />
+                    )}
+                    <PasswordInput
+                      required
+                      minLength={8}
+                      value={newPassword}
+                      onChange={e => setNewPassword(e.target.value)}
+                      placeholder={lang === 'en' ? 'New password (min 8 chars)' : 'Nenosiri jipya (angalau 8)'}
+                      className="min-h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text"
+                    />
+                    <PasswordInput
+                      required
+                      minLength={8}
+                      value={confirmPassword}
+                      onChange={e => setConfirmPassword(e.target.value)}
+                      placeholder={lang === 'en' ? 'Confirm new password' : 'Thibitisha nenosiri jipya'}
+                      className="min-h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text"
+                    />
+                    {pwdError && <ErrorMessage text={pwdError} />}
+                    <button
+                      type="submit"
+                      disabled={pwdSaving}
+                      className={`${primary} min-h-11 w-full rounded-full text-sm disabled:opacity-50`}
+                    >
+                      {pwdSaving
+                        ? (lang === 'en' ? 'Saving…' : 'Inahifadhi…')
+                        : needsPasswordSetup
+                          ? (lang === 'en' ? 'Save Password' : 'Hifadhi Nenosiri')
+                          : (lang === 'en' ? 'Update Password' : 'Badili Nenosiri')}
+                    </button>
+                  </form>
+                )}
+              </div>
+            )}
             <Link to="/ruhusa" className="flex min-h-12 items-center gap-3 px-4 py-3 hover:bg-background">
               <ShieldCheck size={18} className="shrink-0 text-success" aria-hidden="true" />
               <span className="min-w-0 flex-1 text-[14px] font-medium text-text">{t('profile.permsAndPrivacy')}</span>

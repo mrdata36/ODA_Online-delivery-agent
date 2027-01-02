@@ -1,7 +1,17 @@
 const baseUrl = (import.meta.env.VITE_API_URL?.trim() || 'http://localhost:3000').replace(/\/+$/, '');
 const tokenKey = `oda-access-token:${baseUrl}`;
 
-export type User = { id: string; fullName: string; phone: string; email: string | null; role: string; avatarUrl?: string | null; hasPin?: boolean; hasPayoutPin?: boolean };
+export type User = {
+  id: string;
+  fullName: string;
+  phone: string;
+  email: string | null;
+  role: string;
+  avatarUrl?: string | null;
+  hasPin?: boolean;
+  hasPayoutPin?: boolean;
+  authMethod?: 'password' | 'otp' | 'google' | null;
+};
 type Login = { identifier: string; password: string };
 type Register = { fullName: string; phone: string; email?: string; password: string; referralCode?: string };
 type OtpVerify = { phone: string; code: string; referralCode?: string };
@@ -274,6 +284,14 @@ export const api = {
   async confirmPinReset(body: { otp: string; newPin: string }) {
     const data = await requestUrl<{ ok: boolean; hasPin: boolean; hasPayoutPin: boolean; payoutBlockedUntil?: string; accessToken?: string }>(
       '/api/auth/pin/reset/confirm',
+      { method: 'POST', body },
+    );
+    if (data.accessToken) persistToken(data.accessToken);
+    return data;
+  },
+  async setPassword(body: { currentPassword?: string; newPassword: string }) {
+    const data = await requestUrl<{ updated: boolean; authMethod: 'password'; accessToken: string }>(
+      '/api/account/password',
       { method: 'POST', body },
     );
     if (data.accessToken) persistToken(data.accessToken);

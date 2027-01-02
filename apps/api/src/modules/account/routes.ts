@@ -5,6 +5,7 @@ import { passwordSchema } from '@oda/shared';
 import type { Env } from '../../config/env.js';
 import { asyncHandler, HttpError, send } from '../../lib/http.js';
 import { comparePassword, hashPassword } from '../../lib/password.js';
+import { issueToken } from '../../lib/jwt.js';
 import { comparePin, formatLockMessage, hashPin, PIN_LOCKOUT_MS, PIN_MAX_FAILED_ATTEMPTS } from '../../lib/pin.js';
 import { assertValidImage, createStorage, MAX_IMAGE_BYTES, type StorageProvider } from '../../lib/storage.js';
 import { requireAuth } from '../../middleware/auth.js';
@@ -41,7 +42,7 @@ const profileSchema = z.object({
 }).strict();
 
 const changePasswordSchema = z.object({
-  currentPassword: z.string().min(1),
+  currentPassword: z.string().min(1).optional(),
   newPassword: passwordSchema,
 }).strict();
 
@@ -149,6 +150,7 @@ export function accountRoutes(db: PrismaClient, env: Env, storage: StorageProvid
       avatarUrl: user.avatarUrl,
       hasPin,
       hasPayoutPin: hasPin,
+      authMethod: req.authMethod ?? null,
       payoutBlockedUntil: user.payoutBlockedUntil?.toISOString() ?? null,
     });
   }));
@@ -278,11 +280,21 @@ export function accountRoutes(db: PrismaClient, env: Env, storage: StorageProvid
     const { currentPassword, newPassword } = res.locals.validated as z.infer<typeof changePasswordSchema>;
     const user = await db.user.findUnique({ where: { id: req.user!.id } });
     if (!user) throw new HttpError(404, 'USER_NOT_FOUND', 'Mtumiaji hakupatikana.');
-    const ok = await comparePassword(currentPassword, user.passwordHash);
-    if (!ok) throw new HttpError(400, 'INVALID_CREDENTIALS', 'Nenosiri la sasa si sahihi.');
+    const canSetWithoutCurrent = req.authMethod === 'google' || req.authMethod === 'otp';
+    if (currentPassword) {
+      const ok = await comparePassword(currentPassword, user.passwordHash);
+      if (!ok) throw new HttpError(400, 'INVALID_CREDENTIALS', 'Nenosiri la sasa si sahihi.');
+    } else if (!canSetWithoutCurrent) {
+      throw new HttpError(400, 'CURRENT_PASSWORD_REQUIRED', 'Ingiza nenosiri la sasa kwanza.');
+    }
     const passwordHash = await hashPassword(newPassword, env.BCRYPT_ROUNDS);
-    await db.user.update({ where: { id: user.id }, data: { passwordHash, tokenVersion: { increment: 1 } } });
-    send(res, { updated: true });
+    const updated = await db.user.update({
+      where: { id: user.id },
+      data: { passwordHash, tokenVersion: { increment: 1 } },
+      select: { id: true, role: true, tokenVersion: true },
+    });
+    const accessToken = issueToken(updated, env, 'password');
+    send(res, { updated: true, authMethod: 'password' as const, accessToken });
   }));
 
   router.post('/feedback', parseSmallJson, validate(feedbackSchema), asyncHandler(async (req, res) => {

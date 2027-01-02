@@ -79,7 +79,17 @@ function handleAuthStatus(path: string, status: number, serverMessage?: string) 
 }
 
 export type UserRole = 'SUPER_ADMIN' | 'ADMIN' | 'VENDOR' | 'DELIVERY_AGENT' | 'REFERRAL_AGENT' | 'CUSTOMER';
-export type User = { id: string; fullName: string; phone: string; email: string | null; role: UserRole; avatarUrl?: string | null; hasPin?: boolean; hasPayoutPin?: boolean };
+export type User = {
+  id: string;
+  fullName: string;
+  phone: string;
+  email: string | null;
+  role: UserRole;
+  avatarUrl?: string | null;
+  hasPin?: boolean;
+  hasPayoutPin?: boolean;
+  authMethod?: 'password' | 'otp' | 'google' | null;
+};
 export type OrderStatus =
   | 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED'
   | 'PREPARING' | 'READY' | 'ASSIGNED' | 'PICKED_UP'
@@ -463,8 +473,14 @@ export const api = {
     return result.data;
   },
   accountNotifications: () => request<{ id: string; title: string; message: string; category: string; readAt: string | null; createdAt: string }[]>('/api/account/notifications'),
-  changePassword: (body: { currentPassword: string; newPassword: string }) =>
-    request('/api/account/password', { method: 'POST', body }),
+  async changePassword(body: { currentPassword?: string; newPassword: string }) {
+    const data = await request<{ updated: boolean; authMethod: 'password'; accessToken: string }>(
+      '/api/account/password',
+      { method: 'POST', body },
+    );
+    if (data.accessToken) persistToken(data.accessToken);
+    return data;
+  },
   setPayoutPin: (body: { pin: string; currentPin?: string }) =>
     request<{ saved: boolean; hasPin: boolean; hasPayoutPin: boolean }>('/api/account/payout-pin', { method: 'POST', body }),
   verifyPayoutPin: (pin: string) =>

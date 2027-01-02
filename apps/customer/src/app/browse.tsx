@@ -28,6 +28,13 @@ export function Home() {
   const [category, setCategory] = useState<HomeCategory | null>(null);
   const [zone, setZone] = useState<Zone>('near');
   const [campusOpen, setCampusOpen] = useState(false);
+  const [locationMode, setLocationMode] = useState<'campus' | 'local'>(() => {
+    try { return localStorage.getItem('oda-location-mode') === 'local' ? 'local' : 'campus'; } catch { return 'campus'; }
+  });
+  const [localLabel, setLocalLabel] = useState<string>(() => {
+    try { return localStorage.getItem('oda-local-label') ?? ''; } catch { return ''; }
+  });
+  const [customAreaInput, setCustomAreaInput] = useState('');
   const [scrolled, setScrolled] = useState(false);
   const campusPickerRef = useRef<HTMLDivElement>(null);
   const campusBtnRef = useRef<HTMLButtonElement>(null);
@@ -67,6 +74,42 @@ export function Home() {
   const inArusha = coords ? restaurants.some(restaurant => restaurant.point && haversineKm(coords, restaurant.point) < 60) : false;
   const usingGps = Boolean(coords) && inArusha;
   const origin: Point = usingGps && coords ? coords : campus;
+  const defaultLocalLabel = usingGps
+    ? (lang === 'en' ? 'My location (GPS)' : 'Eneo langu (GPS)')
+    : (lang === 'en' ? 'Local (Current area)' : 'Local (Mahali nilipo)');
+  const activeLocationLabel = locationMode === 'local'
+    ? (localLabel.trim() || defaultLocalLabel)
+    : campus.name;
+  const selectLocalGps = () => {
+    setLocationMode('local');
+    setLocalLabel('');
+    setZone('near');
+    try {
+      localStorage.setItem('oda-location-mode', 'local');
+      localStorage.removeItem('oda-local-label');
+    } catch { /* storage unavailable */ }
+    setCampusOpen(false);
+    locate();
+  };
+  const selectLocalCustom = (raw: string) => {
+    const cleaned = raw.trim().slice(0, 60);
+    if (!cleaned) return;
+    setLocationMode('local');
+    setLocalLabel(cleaned);
+    setCustomAreaInput('');
+    setZone('near');
+    try {
+      localStorage.setItem('oda-location-mode', 'local');
+      localStorage.setItem('oda-local-label', cleaned);
+    } catch { /* storage unavailable */ }
+    setCampusOpen(false);
+  };
+  const selectCampus = (id: CampusId) => {
+    setLocationMode('campus');
+    setCampusId(id);
+    try { localStorage.setItem('oda-location-mode', 'campus'); } catch { /* storage unavailable */ }
+    setCampusOpen(false);
+  };
   const visible = restaurants
     .filter(restaurant => zone === 'near' || restaurant.area === (zone === 'vyuo' ? 'Vyuo' : 'Mtaani'))
     .filter(restaurant => {
@@ -118,22 +161,67 @@ export function Home() {
           >
             <div className="min-w-0 flex-1">
               <span id="zone-caption" className="block text-[11px] font-semibold leading-tight text-muted">{t('home.whereAreYou')}</span>
-              <span className="block truncate text-sm font-extrabold leading-tight text-text">{campus.name}</span>
+              <span className="block truncate text-sm font-extrabold leading-tight text-text">{activeLocationLabel}</span>
             </div>
             <ChevronDown size={17} className={`ml-auto shrink-0 text-muted transition-transform duration-200 ${campusOpen ? 'rotate-180 text-brand-secondary' : ''}`} aria-hidden="true" />
           </button>
         </div>
         <LanguageSwitcher variant="light" className="shadow-md shadow-text/10" />
         {campusOpen && (
-          <div className="absolute inset-x-0 top-[calc(100%+8px)] z-50 rounded-2xl border border-border bg-surface p-1.5 shadow-xl shadow-text/15">
+          <div className="absolute inset-x-0 top-[calc(100%+8px)] z-50 max-h-[70vh] overflow-y-auto rounded-2xl border border-border bg-surface p-2 shadow-xl shadow-text/15">
+            <div className="space-y-1.5">
+              <p className="px-2 pt-0.5 text-[10px] font-extrabold uppercase tracking-wider text-muted">
+                {lang === 'en' ? 'Local / Current location' : 'Local / Mahali ulipo'}
+              </p>
+              <button
+                type="button"
+                onClick={selectLocalGps}
+                className={`flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm transition-colors ${locationMode === 'local' && !localLabel.trim() ? 'bg-brand-secondary/10 font-extrabold text-brand-secondary' : 'font-semibold text-text hover:bg-background'}`}
+              >
+                <LocateFixed size={16} className={`shrink-0 ${locationMode === 'local' && !localLabel.trim() ? 'text-brand-primary' : 'text-brand-secondary'}`} aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate">{defaultLocalLabel}</span>
+                {locationMode === 'local' && !localLabel.trim() && <Check size={16} className="shrink-0 text-brand-secondary" aria-hidden="true" />}
+              </button>
+              <form
+                onSubmit={e => { e.preventDefault(); selectLocalCustom(customAreaInput); }}
+                className="flex items-center gap-1.5 px-1"
+              >
+                <input
+                  type="text"
+                  value={customAreaInput}
+                  onChange={e => setCustomAreaInput(e.target.value)}
+                  placeholder={lang === 'en' ? 'Or type your area (e.g. Njiro, Sakina)' : 'Au andika mtaa wako (mf. Njiro, Sakina)'}
+                  className="min-h-10 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-xs font-medium text-text placeholder:text-muted focus:border-brand-secondary focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={!customAreaInput.trim()}
+                  className="min-h-10 shrink-0 rounded-xl bg-brand-secondary px-3 text-xs font-bold text-surface disabled:opacity-40"
+                >
+                  {lang === 'en' ? 'Use' : 'Tumia'}
+                </button>
+              </form>
+              {locationMode === 'local' && localLabel.trim() && (
+                <div className="flex items-center gap-2 rounded-xl bg-brand-secondary/10 px-3 py-2 text-xs font-bold text-brand-secondary">
+                  <MapPin size={14} className="shrink-0 text-brand-primary" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate">{localLabel}</span>
+                  <Check size={14} className="shrink-0" aria-hidden="true" />
+                </div>
+              )}
+            </div>
+
+            <div className="my-2 h-px bg-border" aria-hidden="true" />
+            <p className="px-2 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-muted">
+              {lang === 'en' ? 'Campuses' : 'Vyuo'}
+            </p>
             <ul role="listbox" aria-labelledby="zone-caption" className="space-y-1">
               {campuses.map(x => {
-                const selected = x.id === campus.id;
+                const selected = locationMode === 'campus' && x.id === campus.id;
                 return (
                   <li key={x.id} role="option" aria-selected={selected}>
                     <button
                       type="button"
-                      onClick={() => { setCampusId(x.id as CampusId); setCampusOpen(false); }}
+                      onClick={() => selectCampus(x.id as CampusId)}
                       className={`flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm transition-colors ${selected ? 'bg-brand-secondary/10 font-extrabold text-brand-secondary' : 'font-semibold text-text hover:bg-background'}`}
                     >
                       <MapPin size={16} className={`shrink-0 ${selected ? 'text-brand-primary' : 'text-muted'}`} aria-hidden="true" />
@@ -207,12 +295,12 @@ export function Home() {
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={locate} disabled={geo === 'loading'} className={secondary}><LocateFixed size={17} aria-hidden="true" />{geo === 'loading' ? t('home.gpsLoading') : geo === 'granted' ? t('home.gpsRefresh') : t('home.gpsUseMine')}</button>
           <span
-            title={usingGps ? t('home.gpsActiveTitle') : campus.name}
+            title={locationMode === 'local' ? activeLocationLabel : usingGps ? t('home.gpsActiveTitle') : campus.name}
             aria-live="polite"
             className="inline-flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-border bg-background px-3 text-xs font-bold text-text"
           >
             <MapPin size={13} className="shrink-0 text-brand-primary" aria-hidden="true" />
-            {usingGps ? t('home.gpsActiveLabel') : t('home.nearCampus', { campus: campus.id.toUpperCase() })}
+            {usingGps ? t('home.gpsActiveLabel') : locationMode === 'local' ? activeLocationLabel : t('home.nearCampus', { campus: campus.id.toUpperCase() })}
           </span>
         </div>
         {(geo === 'denied' || geo === 'unsupported') && <p role="status" className="flex gap-2 rounded-xl border border-border bg-background p-3 text-sm text-text"><AlertTriangle size={18} className="shrink-0 text-brand-primary" aria-hidden="true" />

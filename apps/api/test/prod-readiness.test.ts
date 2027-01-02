@@ -6,7 +6,7 @@ import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { parseEnv } from '../src/config/env.js';
-import { issueToken } from '../src/lib/jwt.js';
+import { issueToken, verifyTokenClaims } from '../src/lib/jwt.js';
 import { sendWhatsAppCode } from '../src/lib/whatsapp.js';
 import { handleErrors, notFound } from '../src/middleware/errors.js';
 import { createAuthService } from '../src/modules/auth/service.js';
@@ -478,5 +478,62 @@ describe('Production config and WhatsApp guards', () => {
     } finally {
       fetchSpy.mockRestore();
     }
+  });
+});
+
+describe('Password setup for Google and WhatsApp OTP sessions', () => {
+  it('allows google/otp sessions to set a password without currentPassword and upgrades JWT to am=password', async () => {
+    const env = parseEnv(baseEnv);
+    const userState = {
+      id: 'u-google-1',
+      fullName: 'Amina',
+      phone: 'google:sub-123',
+      email: 'amina@example.com',
+      role: 'CUSTOMER' as const,
+      avatarUrl: null,
+      payoutPinHash: null,
+      payoutBlockedUntil: null,
+      passwordHash: '$2b$04$invalidrandomhash00000000000000000000000000000000000',
+      isActive: true,
+      tokenVersion: 0,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    const db = {
+      user: {
+        findUnique: async () => ({ ...userState }),
+        update: async ({ data }: { data: { passwordHash: string; tokenVersion: { increment: number } } }) => {
+          userState.passwordHash = data.passwordHash;
+          userState.tokenVersion += data.tokenVersion.increment;
+          return { id: userState.id, role: userState.role, tokenVersion: userState.tokenVersion };
+        },
+      },
+    } as unknown as PrismaClient;
+    const app = await createApp(db, env);
+
+    const googleToken = issueToken({ id: userState.id, role: 'CUSTOMER', tokenVersion: 0 }, env, 'google');
+    const meRes = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${googleToken}`)
+      .expect(200);
+    expect(meRes.body.data.authMethod).toBe('google');
+
+    const setRes = await request(app)
+      .post('/api/account/password')
+      .set('Authorization', `Bearer ${googleToken}`)
+      .send({ newPassword: 'NewPassword99' })
+      .expect(200);
+    expect(setRes.body.data.updated).toBe(true);
+    expect(setRes.body.data.authMethod).toBe('password');
+    const upgradedToken = setRes.body.data.accessToken as string;
+    expect(verifyTokenClaims(upgradedToken, env)).toMatchObject({ sub: userState.id, tv: 1, am: 'password' });
+
+    // Now that the session is password-authenticated, omitting currentPassword must fail.
+    const denyRes = await request(app)
+      .post('/api/account/password')
+      .set('Authorization', `Bearer ${upgradedToken}`)
+      .send({ newPassword: 'AnotherPassword88' })
+      .expect(400);
+    expect(denyRes.body.error.code).toBe('CURRENT_PASSWORD_REQUIRED');
   });
 });

@@ -69,7 +69,13 @@ type Draft = { landmark: string; notes: string; method: PaymentMethod };
 function useCustomerState() {
   const { t } = useI18n();
   const { itemOf, restaurantOf, items, status: catalogStatus } = useCatalog();
-  const [campusId, setCampusId] = useState<CampusId>(() => readSession('oda-campus', 'atc'));
+  const [campusId, setCampusId] = useState<CampusId>(() => {
+    try {
+      const saved = localStorage.getItem('oda-campus');
+      if (saved) return JSON.parse(saved) as CampusId;
+    } catch { /* ignore */ }
+    return readSession('oda-campus', 'atc');
+  });
   const [cart, setCart] = useState<CartLine[]>(readCart);
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
@@ -104,7 +110,9 @@ function useCustomerState() {
     .filter((item): item is Item => Boolean(item && item.unavailable));
   const isVendorClosed = Boolean(restaurant && !restaurant.isOpen);
 
-  useEffect(() => { sessionStorage.setItem('oda-campus', JSON.stringify(campusId)); }, [campusId]);
+  useEffect(() => {
+    try { localStorage.setItem('oda-campus', JSON.stringify(campusId)); } catch { /* storage unavailable */ }
+  }, [campusId]);
   useEffect(() => { try { localStorage.setItem('oda-favorites', JSON.stringify(favorites)); } catch { /* storage unavailable */ } }, [favorites]);
   useEffect(() => { try { localStorage.setItem(cartStorageKey, JSON.stringify(cart)); } catch { /* storage unavailable */ } }, [cart]);
   useEffect(() => {

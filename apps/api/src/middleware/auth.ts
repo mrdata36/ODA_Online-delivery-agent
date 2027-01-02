@@ -3,7 +3,7 @@ import type { PrismaClient } from '@prisma/client';
 import type { Role } from '@oda/shared';
 import type { Env } from '../config/env.js';
 import { asyncHandler, HttpError } from '../lib/http.js';
-import { verifyTokenClaims, type AccessTokenClaims } from '../lib/jwt.js';
+import { verifyTokenClaims, type AccessTokenClaims, type AuthMethod } from '../lib/jwt.js';
 import { profileSelect, toProfile, type ExtendedUserProfile } from '../modules/auth/profile.js';
 
 declare global {
@@ -12,6 +12,7 @@ declare global {
   namespace Express {
     interface Request {
       user?: ExtendedUserProfile;
+      authMethod?: AuthMethod;
     }
   }
 }
@@ -33,6 +34,7 @@ export function requireAuth(db: PrismaClient, env: Env): RequestHandler {
     if (!user.isActive) throw new HttpError(403, 'ACCOUNT_INACTIVE', 'Akaunti yako imesimamishwa kwa sasa.');
     if ((user.tokenVersion ?? 0) !== claims.tv) throw unauthorized();
     req.user = toProfile(user);
+    req.authMethod = claims.am;
     next();
   });
 }
