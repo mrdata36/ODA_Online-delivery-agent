@@ -605,7 +605,12 @@ describe('Admin CRUD, Announcements, and Management Role Requests', () => {
         create: async ({ data }: { data: Record<string, unknown> }) => ({ id: 'u-new', ...data, createdAt: now }),
         update: async ({ data }: { data: Record<string, unknown> }) => ({ id: 'u-new', ...data }),
       },
-      vendor: { findFirst: async () => null, create: async () => ({}) },
+      vendor: {
+        findFirst: async () => null,
+        create: async () => ({}),
+        count: async () => 0,
+      },
+      order: { count: async () => 0 },
       deliveryAgentProfile: { upsert: async () => ({}) },
       referralProfile: { upsert: async () => ({}) },
       campusZone: { findFirst: async () => ({ id: 'z-1' }) },
@@ -647,6 +652,8 @@ describe('Admin CRUD, Announcements, and Management Role Requests', () => {
         },
       },
       userNotification: { createMany: async () => ({ count: 1 }) },
+      vendor: { count: async ({ where }: { where: { zoneId?: string } }) => (where.zoneId === 'z-used' ? 1 : 0) },
+      order: { count: async () => 0 },
       campusZone: { delete: async ({ where }: { where: { id: string } }) => ({ id: where.id, name: 'Test Zone' }) },
     } as unknown as PrismaClient;
 
@@ -698,5 +705,11 @@ describe('Admin CRUD, Announcements, and Management Role Requests', () => {
       .delete('/api/admin/zones/z-unused')
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
+
+    const usedZoneRes = await request(app)
+      .delete('/api/admin/zones/z-used')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(409);
+    expect(usedZoneRes.body.error.code).toBe('ZONE_IN_USE');
   });
 });

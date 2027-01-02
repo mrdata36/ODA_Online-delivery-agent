@@ -508,12 +508,22 @@ export function adminPlatformRoutes(db: PrismaClient, env: Env) {
 
   router.delete('/zones/:id', asyncHandler(async (req, res) => {
     const id = String(req.params.id);
+    const [vendorCount, orderCount] = await Promise.all([
+      db.vendor.count({ where: { zoneId: id } }),
+      db.order.count({ where: { zoneId: id } }),
+    ]);
+    if (vendorCount > 0 || orderCount > 0) {
+      throw new HttpError(409, 'ZONE_IN_USE', 'Eneo hili linatumika na migahawa au oda. Lizime (Zima) badala ya kulifuta.');
+    }
     try {
       const deleted = await db.campusZone.delete({ where: { id } });
       await writeAudit(req.user!, 'DELETE_ZONE', 'CampusZone', id, deleted.name);
       send(res, { id, deleted: true });
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        (error.code === 'P2003' || error.code === 'P2014')
+      ) {
         throw new HttpError(409, 'ZONE_IN_USE', 'Eneo hili linatumika na migahawa au oda. Lizime (Zima) badala ya kulifuta.');
       }
       throw error;

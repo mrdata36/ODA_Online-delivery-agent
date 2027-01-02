@@ -1249,7 +1249,11 @@ export function AdminView({
                     </button>
                     <button
                       type="button"
-                      onClick={() => void act(() => api.updateAnnouncement(an.id, { status: an.status === 'ACTIVE' ? 'ARCHIVED' : 'ACTIVE' }), 'Hali ya tangazo imesasishwa.')}
+                      onClick={() => {
+                        const nextStatus: 'ACTIVE' | 'ARCHIVED' = an.status === 'ACTIVE' ? 'ARCHIVED' : 'ACTIVE';
+                        setAnnouncements(prev => prev.map(x => (x.id === an.id ? { ...x, status: nextStatus } : x)));
+                        void act(() => api.updateAnnouncement(an.id, { status: nextStatus }), 'Hali ya tangazo imesasishwa.');
+                      }}
                       className="inline-flex min-h-11 items-center gap-1 rounded-full border border-border px-3 font-bold text-text-secondary"
                     >
                       <Archive size={13} /> {an.status === 'ACTIVE' ? 'Hifadhi' : 'Washa'}
