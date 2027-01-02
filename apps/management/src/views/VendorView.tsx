@@ -12,18 +12,15 @@ import { QrScannerModal } from '../components/QrHandoff';
 import { AreaChartCard, exportCsv, fmtDate, KpiCard, StatusPill, tzs } from '../components/Widgets';
 import { useI18n } from '../i18n/LanguageContext';
 import { api, type User, type VendorMenuItem, type VendorOrder, type VendorSummary } from '../lib/api';
-import { resolveMediaUrl } from '../lib/image';
+import { MAX_RAW_PICK_BYTES, MAX_UPLOAD_BYTES, resizeAvatarToBlob, resolveMediaUrl } from '../lib/image';
 import { playNotificationChime, useSoundAlert } from '../lib/sound';
 
-const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
-const MAX_IMAGE_BYTES = Math.round(2.5 * 1024 * 1024);
-
 function validateMenuImage(file: File): string | null {
-  if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+  if (!file.type.startsWith('image/') && !/\.(png|jpe?g|webp|heic)$/i.test(file.name)) {
     return 'Aina ya faili hairuhusiwi. Tumia picha ya PNG, JPG au WebP pekee.';
   }
-  if (file.size > MAX_IMAGE_BYTES) {
-    return 'Ukubwa wa picha usizidi 2.5 MB. Chagua picha ndogo zaidi.';
+  if (file.size > MAX_RAW_PICK_BYTES) {
+    return 'Ukubwa wa faili la awali usizidi 15 MB. Chagua picha ndogo zaidi.';
   }
   return null;
 }
@@ -152,7 +149,18 @@ export function VendorView({
     setNewImageError('');
     setUploadingNewImage(true);
     try {
-      const { imageUrl } = await api.vendorUploadMenuImage(file);
+      const resized = await resizeAvatarToBlob(file, 1024);
+      if (resized.size > MAX_UPLOAD_BYTES) {
+        setNewImageError('Ukubwa wa picha usizidi 2.5 MB. Chagua picha ndogo zaidi.');
+        setNewImagePreview(prev => {
+          if (prev === localPreview) URL.revokeObjectURL(prev);
+          return null;
+        });
+        setNewImage(null);
+        e.target.value = '';
+        return;
+      }
+      const { imageUrl } = await api.vendorUploadMenuImage(resized);
       setNewImage(imageUrl);
       setNewImageError('');
     } catch (cause) {
@@ -184,7 +192,16 @@ export function VendorView({
     });
     setUploadingItemId(itemId);
     try {
-      const { imageUrl } = await api.vendorUploadMenuImage(file);
+      const resized = await resizeAvatarToBlob(file, 1024);
+      if (resized.size > MAX_UPLOAD_BYTES) {
+        setItemImageErrors(prev => ({
+          ...prev,
+          [itemId]: 'Ukubwa wa picha usizidi 2.5 MB. Chagua picha ndogo zaidi.',
+        }));
+        e.target.value = '';
+        return;
+      }
+      const { imageUrl } = await api.vendorUploadMenuImage(resized);
       await api.vendorUpdateMenuItem(itemId, { imageUrl });
       notify('Picha ya chakula imesasishwa.');
       await loadAll();
@@ -531,7 +548,7 @@ export function VendorView({
                     )}
                   </div>
                 </div>
-                <input ref={addFileRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={onPickNewImage} className="sr-only" />
+                <input ref={addFileRef} type="file" accept="image/*" onChange={onPickNewImage} className="sr-only" />
               </div>
               {newImageError && (
                 <p role="alert" aria-live="assertive" className="rounded-xl border border-error/30 bg-error/10 px-3 py-2 text-xs font-semibold text-error">
@@ -570,7 +587,7 @@ export function VendorView({
                           <Loader2 size={18} className="animate-spin" aria-label="Inapakia picha" />
                         </span>
                       )}
-                      <input type="file" disabled={uploadingItemId === item.id} accept="image/png,image/jpeg,image/webp" onChange={e => void onPickItemImage(item.id, e)} className="sr-only" aria-label={`Badili picha ya ${item.name}`} />
+                      <input type="file" disabled={uploadingItemId === item.id} accept="image/*" onChange={e => void onPickItemImage(item.id, e)} className="sr-only" aria-label={`Badili picha ya ${item.name}`} />
                     </label>
 
                     <div className="min-w-0 flex-1">

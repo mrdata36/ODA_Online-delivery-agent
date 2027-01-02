@@ -262,12 +262,17 @@ export const api = {
     const headers = new Headers({ Accept: 'application/json', 'Content-Type': blob.type || 'image/jpeg' });
     const token = getToken();
     if (token) headers.set('Authorization', `Bearer ${token}`);
-    const response = await fetch(`${baseUrl}/api/account/avatar`, {
-      method: 'POST',
-      headers,
-      body: blob,
-      cache: 'no-store',
-    });
+    let response: Response;
+    try {
+      response = await fetch(`${baseUrl}/api/account/avatar`, {
+        method: 'POST',
+        headers,
+        body: blob,
+        cache: 'no-store',
+      });
+    } catch {
+      throw new ApiError('Imeshindikana kuwasiliana na seva. Hakikisha mtandao unafanya kazi.', 0, 'NETWORK_ERROR');
+    }
     const result = await response.json().catch(() => null) as Envelope<{ avatarUrl: string }> | null;
     if (!response.ok || !result?.success) {
       const message = result && !result.success ? result.error.message : undefined;

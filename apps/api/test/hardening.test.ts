@@ -3,12 +3,13 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import request from 'supertest';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import type { Logger } from 'pino';
 import type { PrismaClient } from '@prisma/client';
 import { createApp } from '../src/app.js';
 import { parseEnv } from '../src/config/env.js';
 import { issueToken } from '../src/lib/jwt.js';
-import { createLocalStorage } from '../src/lib/storage.js';
+import { createCloudinaryStorage, createLocalStorage } from '../src/lib/storage.js';
 
 const baseEnv = {
   DATABASE_URL: 'postgresql://oda:test@localhost:5432/oda',
@@ -75,6 +76,85 @@ describe('StorageProvider: local avatar upload', () => {
 
   it('requires Cloudinary credentials when STORAGE_PROVIDER=cloudinary', () => {
     expect(() => parseEnv({ ...baseEnv, STORAGE_PROVIDER: 'cloudinary' })).toThrow(/CLOUDINARY_CLOUD_NAME/);
+  });
+
+  it('accepts image/jpg and application/octet-stream when magic bytes are valid', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'oda-uploads-'));
+    tmpDirs.push(root);
+    const env = parseEnv({ ...baseEnv, STORAGE_PROVIDER: 'local' });
+    const { db, user } = avatarDb();
+    const app = await createApp(db, env, undefined, createLocalStorage(root));
+    const token = issueToken({ id: user.id, role: 'CUSTOMER', tokenVersion: 0 }, env);
+    const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), randomBytes(64)]);
+
+    const r1 = await request(app).post('/api/account/avatar')
+      .set('Authorization', `Bearer ${token}`).set('Content-Type', 'image/jpg').send(JPEG).expect(201);
+    expect((r1.body.data as { avatarUrl: string }).avatarUrl).toMatch(/^\/uploads\/avatars\/user-1-[0-9a-f]{16}\.jpg$/);
+
+    const r2 = await request(app).post('/api/account/avatar')
+      .set('Authorization', `Bearer ${token}`).set('Content-Type', 'application/octet-stream').send(PNG).expect(201);
+    expect((r2.body.data as { avatarUrl: string }).avatarUrl).toMatch(/^\/uploads\/avatars\/user-1-[0-9a-f]{16}\.png$/);
+  });
+
+  it('uploads vendor menu images via POST /api/vendor/menu/image and returns a URL', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'oda-uploads-'));
+    tmpDirs.push(root);
+    const env = parseEnv({ ...baseEnv, STORAGE_PROVIDER: 'local' });
+    const vendorUser = {
+      id: 'vendor-u-1', role: 'VENDOR', isActive: true, tokenVersion: 0, avatarUrl: null,
+      fullName: 'Mama Neema', phone: '+255712345679', email: null, payoutPinHash: null, payoutBlockedUntil: null,
+      createdAt: new Date(), updatedAt: new Date(),
+    };
+    const db = {
+      user: { findUnique: async () => ({ ...vendorUser }) },
+    } as unknown as PrismaClient;
+    const app = await createApp(db, env, undefined, createLocalStorage(root));
+    const token = issueToken({ id: vendorUser.id, role: 'VENDOR', tokenVersion: 0 }, env);
+
+    const res = await request(app).post('/api/vendor/menu/image')
+      .set('Authorization', `Bearer ${token}`).set('Content-Type', 'image/png').send(PNG).expect(201);
+    const { imageUrl } = res.body.data as { imageUrl: string };
+    expect(imageUrl).toMatch(/^\/uploads\/menu\/vendor-u-1-[0-9a-f]{16}\.png$/);
+    expect(imageUrl.startsWith('data:')).toBe(false);
+    expect(await readFile(path.join(root, 'menu', path.basename(imageUrl)))).toEqual(PNG);
+  });
+
+  it('trims Cloudinary credentials, returns secure_url, and logs sanitized errors without leaking apiSecret', async () => {
+    const secret = 'cloudinary-super-secret-xyz';
+    const logger = {
+      error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn(), trace: vi.fn(), fatal: vi.fn(),
+    } as unknown as Logger;
+
+    const okFetch = vi.fn<typeof fetch>(async () => new Response(
+      JSON.stringify({ secure_url: 'https://res.cloudinary.com/oda-cloud/image/upload/v1/oda/avatars/test.png' }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    ));
+    const storage = createCloudinaryStorage(
+      { cloudName: ' oda-cloud ', apiKey: ' key-123 ', apiSecret: ` ${secret} ` },
+      okFetch,
+      logger,
+    );
+    const url = await storage.upload({ buffer: PNG, ext: '.png', folder: 'avatars', prefix: 'user-1' });
+    expect(url).toBe('https://res.cloudinary.com/oda-cloud/image/upload/v1/oda/avatars/test.png');
+    expect(okFetch.mock.calls[0]?.[0]).toBe('https://api.cloudinary.com/v1_1/oda-cloud/image/upload');
+
+    const errFetch = vi.fn<typeof fetch>(async () => new Response(
+      JSON.stringify({ error: { message: 'Invalid Signature' } }),
+      { status: 401, headers: { 'Content-Type': 'application/json' } },
+    ));
+    const errStorage = createCloudinaryStorage(
+      { cloudName: 'oda-cloud', apiKey: 'key-123', apiSecret: secret },
+      errFetch,
+      logger,
+    );
+    await expect(
+      errStorage.upload({ buffer: PNG, ext: '.png', folder: 'avatars', prefix: 'user-1' }),
+    ).rejects.toMatchObject({ status: 502, code: 'STORAGE_UPLOAD_FAILED' });
+    expect(logger.error).toHaveBeenCalledTimes(1);
+    const logged = JSON.stringify(vi.mocked(logger.error).mock.calls);
+    expect(logged).toContain('Invalid Signature');
+    expect(logged).not.toContain(secret);
+    expect(logged).not.toContain('key-123');
   });
 });
 

@@ -1,9 +1,9 @@
 import { Bell, Camera, ChevronRight, FileText, Gift, Globe, Headphones, Heart, LogIn, LogOut, Mail, MapPin, Phone, QrCode, ShieldCheck, UserRound, Users, Wallet } from 'lucide-react';
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { LanguageSwitcher, useI18n } from '../i18n/LanguageContext';
 import { api } from '../lib/api';
-import { resizeAvatarToBlob, resolveMediaUrl } from '../lib/image';
+import { MAX_RAW_PICK_BYTES, MAX_UPLOAD_BYTES, resizeAvatarToBlob, resolveMediaUrl } from '../lib/image';
 import { paymentOptions } from '../lib/constants';
 import { useCatalog } from './catalog';
 import { isWalletUnlocked, markWalletUnlocked, SecurityUnlockModal } from './SecurityUnlockModal';
@@ -29,9 +29,14 @@ function formatMaskedPhone(phone?: string) {
 
 export function Profile() {
   const { t } = useI18n();
-  const { user, authLoading, authError, retryAuth, logout, campus, favorites, paymentDetails, showToast } = useCustomer();
+  const { user, acceptUser, authLoading, authError, retryAuth, logout, campus, favorites, paymentDetails, showToast } = useCustomer();
   const navigate = useNavigate();
   const [avatar, setAvatar] = useState<string>(() => (user?.avatarUrl ? resolveMediaUrl(user.avatarUrl, api.apiUrl) ?? '' : readAvatar()));
+  useEffect(() => {
+    if (user?.avatarUrl) {
+      setAvatar(resolveMediaUrl(user.avatarUrl, api.apiUrl) ?? user.avatarUrl);
+    }
+  }, [user?.avatarUrl]);
   const [avatarError, setAvatarError] = useState('');
   const [showInfo, setShowInfo] = useState(false);
   const [showFavorites, setShowFavorites] = useState(false);
@@ -70,20 +75,25 @@ export function Profile() {
     event.target.value = '';
     if (!file) return;
     setAvatarError('');
-    if (!file.type.startsWith('image/')) {
+    if (!file.type.startsWith('image/') && !/\.(png|jpe?g|webp|heic)$/i.test(file.name)) {
       setAvatarError(t('profile.avatarTypeErr'));
       return;
     }
-    if (file.size > 2.5 * 1024 * 1024) {
+    if (file.size > MAX_RAW_PICK_BYTES) {
       setAvatarError(t('profile.avatarSizeErr'));
       return;
     }
     try {
       const resized = await resizeAvatarToBlob(file, 256);
+      if (resized.size > MAX_UPLOAD_BYTES) {
+        setAvatarError(t('profile.avatarSizeErr'));
+        return;
+      }
       if (user) {
         const { avatarUrl } = await api.uploadAvatar(resized);
         const fullUrl = resolveMediaUrl(avatarUrl, api.apiUrl) ?? avatarUrl;
         setAvatar(fullUrl);
+        acceptUser({ ...user, avatarUrl });
         showToast(t('profile.avatarUploaded'));
       } else {
         setAvatar(URL.createObjectURL(resized));

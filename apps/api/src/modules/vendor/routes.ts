@@ -63,7 +63,7 @@ export function vendorRoutes(db: PrismaClient, env: Env, storage: StorageProvide
   const router = Router();
   const parseJson = json({ limit: '16kb', inflate: false });
   const parseLargeJson = json({ limit: '16kb', inflate: false });
-  const parseImageBinary = raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: MAX_IMAGE_BYTES + 1024 });
+  const parseImageBinary = raw({ type: ['image/*', 'application/octet-stream'], limit: MAX_IMAGE_BYTES + 1024 });
 
   router.use(requireAuth(db, env), requireRole('VENDOR'));
 

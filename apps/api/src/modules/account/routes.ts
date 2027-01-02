@@ -124,7 +124,7 @@ export function accountRoutes(db: PrismaClient, env: Env, storage: StorageProvid
   const router = Router();
   const parseSmallJson = json({ limit: '16kb', inflate: false });
   const parseAvatarBinary = raw({
-    type: ['image/jpeg', 'image/png', 'image/webp'],
+    type: ['image/*', 'application/octet-stream'],
     limit: MAX_AVATAR_BYTES + 1024,
   });
 

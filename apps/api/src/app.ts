@@ -34,7 +34,7 @@ export function createLogger(env: Env): Logger {
   });
 }
 
-export async function createApp(db: PrismaClient, env: Env, logger = createLogger(env), storage: StorageProvider = createStorage(env)) {
+export async function createApp(db: PrismaClient, env: Env, logger = createLogger(env), storage: StorageProvider = createStorage(env, logger)) {
   const app = express();
   const dummyHash = await createDummyHash(env.BCRYPT_ROUNDS);
   app.disable('x-powered-by');

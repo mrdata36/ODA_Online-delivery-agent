@@ -33,11 +33,37 @@ export default function LandingPage({ onGoLogin }: { onGoLogin: () => void }) {
   };
 
   const statCounters = [
-    { id: 'restaurants', label: t('landing.statRestaurants'), value: stats.restaurantsCount.toLocaleString('en-TZ') },
-    { id: 'weekly-orders', label: t('landing.statWeeklyOrders'), value: stats.weeklyOrdersCount.toLocaleString('en-TZ') },
-    { id: 'monitoring', label: t('landing.statMonitoring'), value: '24/7' },
-    { id: 'zones', label: t('landing.statZones'), value: stats.zonesCount.toLocaleString('en-TZ') },
+    {
+      id: 'restaurants',
+      label: t('landing.statRestaurants'),
+      value: stats.restaurantsCount.toLocaleString('en-TZ'),
+      ratio: stats.restaurantsCount > 0 ? Math.min(1, Math.max(0.18, stats.restaurantsCount / Math.max(10, stats.restaurantsCount))) : 0.08,
+      strokeClass: 'stroke-brand-primary',
+    },
+    {
+      id: 'weekly-orders',
+      label: t('landing.statWeeklyOrders'),
+      value: stats.weeklyOrdersCount.toLocaleString('en-TZ'),
+      ratio: stats.weeklyOrdersCount > 0 ? Math.min(1, Math.max(0.18, stats.weeklyOrdersCount / Math.max(50, stats.weeklyOrdersCount))) : 0.08,
+      strokeClass: 'stroke-brand-accent',
+    },
+    {
+      id: 'monitoring',
+      label: t('landing.statMonitoring'),
+      value: '24/7',
+      ratio: 1,
+      strokeClass: 'stroke-brand-green',
+    },
+    {
+      id: 'zones',
+      label: t('landing.statZones'),
+      value: stats.zonesCount.toLocaleString('en-TZ'),
+      ratio: stats.zonesCount > 0 ? Math.min(1, Math.max(0.18, stats.zonesCount / Math.max(8, stats.zonesCount))) : 0.08,
+      strokeClass: 'stroke-brand-gold',
+    },
   ];
+  const RING_RADIUS = 31;
+  const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
   const roleLabelOf = (role: string, fallback: string) => {
     if (lang === 'sw') return fallback;
@@ -110,12 +136,40 @@ export default function LandingPage({ onGoLogin }: { onGoLogin: () => void }) {
             </a>
           </div>
 
-          {/* 4 Live Stat Counters */}
-          <dl className="grid grid-cols-2 gap-4 border-t border-border pt-6 sm:grid-cols-4">
+          {/* 4 Live Circle Charts */}
+          <dl className="grid grid-cols-2 gap-3 border-t border-border pt-6 sm:grid-cols-4">
             {statCounters.map(stat => (
-              <div key={stat.id}>
-                <dt className="text-xs font-semibold text-text-muted">{stat.label}</dt>
-                <dd className="mt-1 font-display text-2xl font-extrabold text-brand-primary">{stat.value}</dd>
+              <div
+                key={stat.id}
+                className="flex flex-col items-center rounded-2xl border border-border bg-surface p-3.5 text-center shadow-card"
+              >
+                <div className="relative grid size-20 place-items-center">
+                  <svg viewBox="0 0 80 80" className="size-20" aria-hidden="true">
+                    <circle
+                      cx="40"
+                      cy="40"
+                      r={RING_RADIUS}
+                      fill="none"
+                      strokeWidth={7}
+                      className="stroke-border"
+                    />
+                    <circle
+                      cx="40"
+                      cy="40"
+                      r={RING_RADIUS}
+                      fill="none"
+                      strokeWidth={7}
+                      strokeLinecap="round"
+                      strokeDasharray={RING_CIRCUMFERENCE}
+                      strokeDashoffset={RING_CIRCUMFERENCE * (1 - stat.ratio)}
+                      className={`origin-center -rotate-90 transition-all duration-700 motion-reduce:transition-none ${stat.strokeClass}`}
+                    />
+                  </svg>
+                  <dd className="absolute font-display text-lg font-extrabold tabular-nums text-brand-primary">
+                    {stat.value}
+                  </dd>
+                </div>
+                <dt className="mt-2 text-xs font-semibold text-text-muted">{stat.label}</dt>
               </div>
             ))}
           </dl>

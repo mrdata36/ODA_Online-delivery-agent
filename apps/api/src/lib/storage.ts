@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import type { Logger } from 'pino';
 import type { Env } from '../config/env.js';
 import { HttpError } from './http.js';
 
@@ -72,9 +73,16 @@ const sign = (params: Record<string, string>, secret: string) => {
   return createHash('sha1').update(toSign + secret).digest('hex');
 };
 
-export function createCloudinaryStorage(cfg: CloudinaryConfig, fetchImpl: typeof fetch = fetch): StorageProvider {
-  const base = `https://api.cloudinary.com/v1_1/${cfg.cloudName}/image`;
-  const urlPattern = new RegExp(`^https://res\\.cloudinary\\.com/${cfg.cloudName}/image/upload/(?:v\\d+/)?(.+)\\.[a-z0-9]+$`, 'i');
+export function createCloudinaryStorage(
+  cfg: CloudinaryConfig,
+  fetchImpl: typeof fetch = fetch,
+  logger?: Logger,
+): StorageProvider {
+  const cloudName = cfg.cloudName.trim();
+  const apiKey = cfg.apiKey.trim();
+  const apiSecret = cfg.apiSecret.trim();
+  const base = `https://api.cloudinary.com/v1_1/${cloudName}/image`;
+  const urlPattern = new RegExp(`^https://res\\.cloudinary\\.com/${cloudName}/image/upload/(?:v\\d+/)?(.+)\\.[a-z0-9]+$`, 'i');
   return {
     name: 'cloudinary',
     async upload({ buffer, ext, folder, prefix }) {
@@ -85,11 +93,33 @@ export function createCloudinaryStorage(cfg: CloudinaryConfig, fetchImpl: typeof
       const mime = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
       form.set('file', new Blob([new Uint8Array(buffer)], { type: mime }), `${publicId}${ext}`);
       for (const [key, value] of Object.entries(params)) form.set(key, value);
-      form.set('api_key', cfg.apiKey);
-      form.set('signature', sign(params, cfg.apiSecret));
-      const response = await fetchImpl(`${base}/upload`, { method: 'POST', body: form });
-      const body = await response.json().catch(() => null) as { secure_url?: string } | null;
+      form.set('api_key', apiKey);
+      form.set('signature', sign(params, apiSecret));
+      let response: Response;
+      try {
+        response = await fetchImpl(`${base}/upload`, { method: 'POST', body: form });
+      } catch (err) {
+        logger?.error(
+          {
+            cloudName,
+            folder,
+            error: err instanceof Error ? err.message : String(err),
+          },
+          'Cloudinary image upload failed',
+        );
+        throw new HttpError(502, 'STORAGE_UPLOAD_FAILED', 'Imeshindikana kuhifadhi picha. Jaribu tena.');
+      }
+      const body = await response.json().catch(() => null) as { secure_url?: string; error?: { message?: string } } | null;
       if (!response.ok || !body?.secure_url) {
+        logger?.error(
+          {
+            status: response.status,
+            cloudName,
+            folder,
+            cloudinaryError: body?.error?.message,
+          },
+          'Cloudinary image upload failed',
+        );
         throw new HttpError(502, 'STORAGE_UPLOAD_FAILED', 'Imeshindikana kuhifadhi picha. Jaribu tena.');
       }
       return body.secure_url;
@@ -101,20 +131,24 @@ export function createCloudinaryStorage(cfg: CloudinaryConfig, fetchImpl: typeof
       const params = { public_id: publicId, timestamp };
       const form = new FormData();
       for (const [key, value] of Object.entries(params)) form.set(key, value);
-      form.set('api_key', cfg.apiKey);
-      form.set('signature', sign(params, cfg.apiSecret));
+      form.set('api_key', apiKey);
+      form.set('signature', sign(params, apiSecret));
       await fetchImpl(`${base}/destroy`, { method: 'POST', body: form }).catch(() => undefined);
     },
   };
 }
 
-export function createStorage(env: Env): StorageProvider {
+export function createStorage(env: Env, logger?: Logger): StorageProvider {
   if (env.STORAGE_PROVIDER === 'cloudinary') {
-    return createCloudinaryStorage({
-      cloudName: env.CLOUDINARY_CLOUD_NAME!,
-      apiKey: env.CLOUDINARY_API_KEY!,
-      apiSecret: env.CLOUDINARY_API_SECRET!,
-    });
+    return createCloudinaryStorage(
+      {
+        cloudName: env.CLOUDINARY_CLOUD_NAME!,
+        apiKey: env.CLOUDINARY_API_KEY!,
+        apiSecret: env.CLOUDINARY_API_SECRET!,
+      },
+      fetch,
+      logger,
+    );
   }
   return createLocalStorage();
 }

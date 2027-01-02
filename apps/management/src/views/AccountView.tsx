@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'r
 import { PasswordInput } from '../components/PasswordInput';
 import { LanguageSwitcher, useI18n } from '../i18n/LanguageContext';
 import { api, type User } from '../lib/api';
-import { resizeAvatarToBlob, resolveMediaUrl } from '../lib/image';
+import { MAX_RAW_PICK_BYTES, MAX_UPLOAD_BYTES, resizeAvatarToBlob, resolveMediaUrl } from '../lib/image';
 
 export function AccountView({
   user,
@@ -48,15 +48,24 @@ export function AccountView({
 
   async function onPickAvatar(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    if (file.size > 2.5 * 1024 * 1024) {
-      setError(t('account.avatarSizeErr'));
+    if (!file.type.startsWith('image/') && !/\.(png|jpe?g|webp|heic)$/i.test(file.name)) {
+      setError('Aina ya faili hairuhusiwi. Tumia picha ya PNG, JPG au WebP.');
+      return;
+    }
+    if (file.size > MAX_RAW_PICK_BYTES) {
+      setError('Ukubwa wa faili la awali usizidi 15 MB.');
       return;
     }
     setError('');
     setSavingProfile(true);
     try {
       const resized = await resizeAvatarToBlob(file, 256);
+      if (resized.size > MAX_UPLOAD_BYTES) {
+        setError(t('account.avatarSizeErr'));
+        return;
+      }
       const { avatarUrl: uploadedUrl } = await api.uploadAvatar(resized);
       setAvatarUrl(uploadedUrl);
       onUserUpdated({ ...user, avatarUrl: uploadedUrl });
@@ -191,7 +200,7 @@ export function AccountView({
               >
                 <Camera size={14} aria-hidden="true" />
               </button>
-              <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={onPickAvatar} className="sr-only" />
+              <input ref={fileRef} type="file" accept="image/*" onChange={onPickAvatar} className="sr-only" />
             </div>
             <div className="min-w-0">
               <p className="truncate text-sm font-extrabold text-text">{user.fullName}</p>

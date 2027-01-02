@@ -1,8 +1,14 @@
+export const MAX_RAW_PICK_BYTES = 15 * 1024 * 1024;
+export const MAX_UPLOAD_BYTES = Math.round(2.5 * 1024 * 1024);
+
+const DIRECT_UPLOAD_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
 /**
  * Resizes an image file client-side to at most `maxDim` (default 256px) on its longest edge
  * and encodes it as JPEG so avatars remain lightweight URL-backed uploads (never DB base64).
  */
 export function resizeAvatarToBlob(file: File, maxDim = 256): Promise<Blob> {
+  const canFallback = () => file.size <= MAX_UPLOAD_BYTES && DIRECT_UPLOAD_TYPES.has(file.type);
   return new Promise((resolve, reject) => {
     const objectUrl = URL.createObjectURL(file);
     const img = new Image();
@@ -16,13 +22,15 @@ export function resizeAvatarToBlob(file: File, maxDim = 256): Promise<Blob> {
       canvas.height = height;
       const ctx = canvas.getContext('2d');
       if (!ctx) {
-        reject(new Error('Imeshindikana kuchakata picha.'));
+        if (canFallback()) resolve(file);
+        else reject(new Error('Imeshindikana kuchakata picha.'));
         return;
       }
       ctx.drawImage(img, 0, 0, width, height);
       canvas.toBlob(
         blob => {
           if (blob) resolve(blob);
+          else if (canFallback()) resolve(file);
           else reject(new Error('Imeshindikana kutengeneza picha.'));
         },
         'image/jpeg',
@@ -31,7 +39,8 @@ export function resizeAvatarToBlob(file: File, maxDim = 256): Promise<Blob> {
     };
     img.onerror = () => {
       URL.revokeObjectURL(objectUrl);
-      reject(new Error('Imeshindikana kusoma picha.'));
+      if (canFallback()) resolve(file);
+      else reject(new Error('Imeshindikana kusoma picha.'));
     };
     img.src = objectUrl;
   });
