@@ -71,13 +71,13 @@ function Splash() {
   useEffect(() => {
     if (phase === 'done') return;
     sessionStorage.setItem('oda-splash', '1');
-    const fade = window.setTimeout(() => setPhase('fade'), 1500);
-    const done = window.setTimeout(() => setPhase('done'), 1900);
+    const fade = window.setTimeout(() => setPhase('fade'), 850);
+    const done = window.setTimeout(() => setPhase('done'), 1150);
     return () => { window.clearTimeout(fade); window.clearTimeout(done); };
   }, []);
   if (phase === 'done') return null;
   return <div role="status" aria-label={t('shell.splashAria')} className={`fixed inset-0 z-[60] grid place-items-center bg-surface transition-opacity duration-300 motion-reduce:transition-none ${phase === 'fade' ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
-    <img src="/logo.svg" alt="ODA" className="h-auto w-44 object-contain" />
+    <img src="/logo.svg" alt="ODA" className="h-auto w-40 object-contain" />
   </div>;
 }
 

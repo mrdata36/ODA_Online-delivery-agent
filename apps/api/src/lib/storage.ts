@@ -111,16 +111,26 @@ export function createCloudinaryStorage(
       }
       const body = await response.json().catch(() => null) as { secure_url?: string; error?: { message?: string } } | null;
       if (!response.ok || !body?.secure_url) {
+        const cloudinaryError = body?.error?.message;
         logger?.error(
           {
             status: response.status,
             cloudName,
             folder,
-            cloudinaryError: body?.error?.message,
+            cloudinaryError,
           },
           'Cloudinary image upload failed',
         );
-        throw new HttpError(502, 'STORAGE_UPLOAD_FAILED', 'Imeshindikana kuhifadhi picha. Jaribu tena.');
+        const msgLower = (cloudinaryError ?? '').toLowerCase();
+        let message = 'Imeshindikana kuhifadhi picha. Jaribu tena.';
+        if (response.status === 401 || response.status === 403 || msgLower.includes('signature') || msgLower.includes('api_key')) {
+          message = 'Imeshindikana kuhifadhi picha: uthibitisho wa Cloudinary umekataliwa (kagua API key/secret kwenye seva).';
+        } else if (response.status === 404 || msgLower.includes('cloud_name')) {
+          message = 'Imeshindikana kuhifadhi picha: jina la Cloudinary halipatikani kwenye seva.';
+        } else if (response.status === 400 && msgLower.includes('file size')) {
+          message = 'Ukubwa wa picha usizidi 2.5 MB.';
+        }
+        throw new HttpError(502, 'STORAGE_UPLOAD_FAILED', message);
       }
       return body.secure_url;
     },
