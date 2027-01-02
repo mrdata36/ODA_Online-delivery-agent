@@ -10,7 +10,7 @@ import { PasswordInput } from './components/PasswordInput';
 import { OfflineBanner, PwaUpdatePrompt } from './components/SystemBanners';
 import { LanguageSwitcher, useI18n } from './i18n/LanguageContext';
 import {
-  api, clearToken, consumeReturnTo, consumeSessionExpiredNotice, getToken,
+  api, ApiError, clearToken, consumeReturnTo, consumeSessionExpiredNotice, getToken,
   registerApiAuthHandlers, type User,
 } from './lib/api';
 import { googleClientId, loadGoogleGsi } from './lib/google';
@@ -86,6 +86,9 @@ function ManagementGoogleButton({
     setLoading(true);
     try {
       if (Capacitor.getPlatform() === 'android') {
+        if (!Capacitor.isPluginAvailable('SocialLogin')) {
+          throw new Error('Tafadhali sasisha (install toleo jipya la) APK ya ODA Management ili kutumia kuingia kwa Google.');
+        }
         const { SocialLogin } = await import('@capgo/capacitor-social-login');
         await SocialLogin.initialize({ google: { webClientId: googleClientId } });
         const { result } = await SocialLogin.login({ provider: 'google', options: {} });
@@ -200,7 +203,11 @@ export default function App() {
         setUser(profile);
         setActiveTab(defaultTab(profile.role));
       })
-      .catch(() => clearToken())
+      .catch((cause: unknown) => {
+        if (cause instanceof ApiError && (cause.status === 401 || cause.status === 403)) {
+          clearToken();
+        }
+      })
       .finally(() => setAuthReady(true));
   }, []);
 

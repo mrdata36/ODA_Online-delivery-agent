@@ -118,6 +118,9 @@ function SocialAuthSection({
     setGoogleLoading(true);
     try {
       if (Capacitor.getPlatform() === 'android') {
+        if (!Capacitor.isPluginAvailable('SocialLogin')) {
+          throw new Error('Tafadhali sasisha (install toleo jipya la) APK ya ODA ili kutumia kuingia kwa Google.');
+        }
         const { SocialLogin } = await import('@capgo/capacitor-social-login');
         await SocialLogin.initialize({ google: { webClientId: googleClientId } });
         const { result } = await SocialLogin.login({ provider: 'google', options: {} });

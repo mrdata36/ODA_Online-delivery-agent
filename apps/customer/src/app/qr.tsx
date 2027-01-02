@@ -197,29 +197,29 @@ export function QrScreen() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-brand-secondary px-5 pb-8 pt-3 text-surface">
+    <div className="flex min-h-screen flex-col bg-background px-5 pb-8 pt-3 text-text">
       {/* Top header */}
       <div className="flex items-center justify-between">
         <button
           type="button"
           onClick={() => navigate(-1)}
           aria-label={t('shell.back')}
-          className="grid size-11 -ml-2 place-items-center rounded-full text-surface hover:bg-surface/10"
+          className="grid size-11 -ml-2 place-items-center rounded-full text-text transition-colors hover:bg-surface"
         >
           <ArrowLeft size={22} />
         </button>
-        <h1 className="text-lg font-extrabold tracking-tight text-surface">{t('qr.title')}</h1>
+        <h1 className="text-lg font-extrabold tracking-tight text-text">{t('qr.title')}</h1>
         <span className="size-11" aria-hidden="true" />
       </div>
 
       {/* 2-tab pill toggle */}
-      <div className="mt-4 grid grid-cols-2 rounded-full border border-surface/20 bg-surface/10 p-1" role="tablist" aria-label={t('qr.modeAria')}>
+      <div className="mt-4 grid grid-cols-2 rounded-full border border-border bg-surface p-1 shadow-sm shadow-text/5" role="tablist" aria-label={t('qr.modeAria')}>
         <button
           type="button"
           role="tab"
           aria-selected={tab === 'scan'}
           onClick={() => switchTab('scan')}
-          className={`min-h-11 rounded-full text-sm font-bold transition-colors ${tab === 'scan' ? 'bg-brand-primary text-surface shadow-sm' : 'text-surface/80 hover:text-surface'}`}
+          className={`min-h-11 rounded-full text-sm font-bold transition-colors ${tab === 'scan' ? 'bg-brand-secondary text-surface shadow-sm' : 'text-muted hover:text-text'}`}
         >
           {t('qr.tabScan')}
         </button>
@@ -228,7 +228,7 @@ export function QrScreen() {
           role="tab"
           aria-selected={tab === 'myqr'}
           onClick={() => switchTab('myqr')}
-          className={`min-h-11 rounded-full text-sm font-bold transition-colors ${tab === 'myqr' ? 'bg-brand-primary text-surface shadow-sm' : 'text-surface/80 hover:text-surface'}`}
+          className={`min-h-11 rounded-full text-sm font-bold transition-colors ${tab === 'myqr' ? 'bg-brand-secondary text-surface shadow-sm' : 'text-muted hover:text-text'}`}
         >
           {t('qr.tabMyQr')}
         </button>
@@ -238,16 +238,18 @@ export function QrScreen() {
         <div className="flex flex-1 flex-col justify-between pt-6">
           <div className="space-y-5">
             {/* Pure white rounded QR card */}
-            <div className="mx-auto w-full max-w-[300px] rounded-3xl bg-surface px-6 py-6 text-center text-text shadow-2xl shadow-text/30">
-              <div className="mb-3 flex justify-center">
+            <div className="mx-auto w-full max-w-[310px] rounded-3xl border border-border bg-surface px-6 py-7 text-center text-text shadow-lg shadow-text/5">
+              <div className="mb-4 flex justify-center">
                 <Logo className="h-9 w-auto" />
               </div>
-              <div className="mx-auto flex justify-center">
+              <div className="mx-auto inline-flex justify-center rounded-2xl border border-border bg-background p-3">
                 <QrMatrix value={qrUrl} className="size-48" />
               </div>
               <p className="mt-4 text-base font-extrabold text-text">{displayName}</p>
-              <p className="mt-0.5 text-sm font-bold tracking-wider text-brand-primary">{code}</p>
-              {displayPhone && <p className="text-xs font-medium text-muted">{displayPhone}</p>}
+              <span className="mt-1.5 inline-flex rounded-full bg-brand-secondary/10 px-3.5 py-1 text-sm font-extrabold tracking-wider text-brand-secondary">
+                {code}
+              </span>
+              {displayPhone && <p className="mt-2 text-xs font-medium text-muted">{displayPhone}</p>}
             </div>
           </div>
 
@@ -255,16 +257,16 @@ export function QrScreen() {
             <button
               type="button"
               onClick={() => void copyCode()}
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-surface/35 bg-surface/10 px-4 text-sm font-bold text-surface hover:bg-surface/20"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-border bg-surface px-4 text-sm font-bold text-text shadow-sm transition-colors hover:bg-background"
             >
-              {copied ? <Check size={17} className="text-warning" aria-hidden="true" /> : <Copy size={17} aria-hidden="true" />}
+              {copied ? <Check size={17} className="text-success" aria-hidden="true" /> : <Copy size={17} aria-hidden="true" />}
               {t(copied ? 'qr.copied' : 'qr.copyCode')}
             </button>
             <a
               href={shareUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-brand-primary px-4 text-sm font-bold text-surface hover:bg-brand-primary-dark"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-brand-primary px-4 text-sm font-bold text-surface shadow-sm transition-colors hover:bg-brand-primary-dark"
             >
               <Share2 size={17} aria-hidden="true" />
               {t('qr.shareCode')}
@@ -274,72 +276,78 @@ export function QrScreen() {
       ) : (
         <div className="flex flex-1 flex-col items-center justify-between pt-6">
           <div className="w-full space-y-5 text-center">
-            <p className="text-sm font-semibold text-surface/90">{t('qr.scanHint')}</p>
+            <div className="rounded-3xl border border-border bg-surface p-5 shadow-lg shadow-text/5">
+              <p className="mb-4 text-sm font-semibold text-muted">{t('qr.scanHint')}</p>
 
-            {/* Viewfinder */}
-            <div className="relative mx-auto size-64 overflow-hidden rounded-3xl bg-text/40 shadow-inner">
-              <video
-                ref={videoRef}
-                playsInline
-                muted
-                className={`h-full w-full object-cover ${camState === 'active' ? 'opacity-100' : 'opacity-0'}`}
-              />
+              {/* Viewfinder */}
+              <div className="relative mx-auto size-64 overflow-hidden rounded-3xl bg-text shadow-inner">
+                <video
+                  ref={videoRef}
+                  playsInline
+                  muted
+                  className={`h-full w-full object-cover ${camState === 'active' ? 'opacity-100' : 'opacity-0'}`}
+                />
 
-              {camState !== 'active' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center text-surface/80">
-                  <CameraOff size={34} className="text-warning" aria-hidden="true" />
-                  <p className="text-xs font-semibold leading-relaxed">
-                    {t(camState === 'denied' ? 'qr.camDenied' : camState === 'unsupported' ? 'qr.camUnsupported' : 'qr.camStarting')}
-                  </p>
-                </div>
-              )}
+                {camState !== 'active' && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-background p-5 text-center text-muted">
+                    <span className="grid size-12 place-items-center rounded-2xl border border-border bg-surface text-brand-secondary shadow-sm">
+                      <CameraOff size={24} aria-hidden="true" />
+                    </span>
+                    <p className="text-xs font-semibold leading-relaxed text-text">
+                      {t(camState === 'denied' ? 'qr.camDenied' : camState === 'unsupported' ? 'qr.camUnsupported' : 'qr.camStarting')}
+                    </p>
+                  </div>
+                )}
 
-              {/* Corner brackets */}
-              <span className="pointer-events-none absolute left-4 top-4 size-8 rounded-tl-xl border-l-4 border-t-4 border-warning" aria-hidden="true" />
-              <span className="pointer-events-none absolute right-4 top-4 size-8 rounded-tr-xl border-r-4 border-t-4 border-warning" aria-hidden="true" />
-              <span className="pointer-events-none absolute bottom-4 left-4 size-8 rounded-bl-xl border-b-4 border-l-4 border-warning" aria-hidden="true" />
-              <span className="pointer-events-none absolute bottom-4 right-4 size-8 rounded-br-xl border-b-4 border-r-4 border-warning" aria-hidden="true" />
+                {/* Corner brackets */}
+                <span className={`pointer-events-none absolute left-4 top-4 size-8 rounded-tl-xl border-l-4 border-t-4 ${camState === 'active' ? 'border-surface' : 'border-brand-secondary/35'}`} aria-hidden="true" />
+                <span className={`pointer-events-none absolute right-4 top-4 size-8 rounded-tr-xl border-r-4 border-t-4 ${camState === 'active' ? 'border-surface' : 'border-brand-secondary/35'}`} aria-hidden="true" />
+                <span className={`pointer-events-none absolute bottom-4 left-4 size-8 rounded-bl-xl border-b-4 border-l-4 ${camState === 'active' ? 'border-surface' : 'border-brand-secondary/35'}`} aria-hidden="true" />
+                <span className={`pointer-events-none absolute bottom-4 right-4 size-8 rounded-br-xl border-b-4 border-r-4 ${camState === 'active' ? 'border-surface' : 'border-brand-secondary/35'}`} aria-hidden="true" />
 
-              {/* Animated horizontal scan line */}
-              <span className="animate-oda-scan pointer-events-none absolute inset-x-5 top-5 h-0.5 rounded-full bg-success shadow-md shadow-success/60" aria-hidden="true" />
-            </div>
+                {/* Animated horizontal scan line (only while camera active) */}
+                {camState === 'active' && (
+                  <span className="animate-oda-scan pointer-events-none absolute inset-x-5 top-5 h-0.5 rounded-full bg-surface shadow-[0_0_8px_2px] shadow-surface/70" aria-hidden="true" />
+                )}
+              </div>
 
-            {/* 3 circular icon buttons */}
-            <div className="flex items-center justify-center gap-7">
-              <button
-                type="button"
-                onClick={() => void toggleTorch()}
-                aria-pressed={torch}
-                className="flex flex-col items-center gap-1.5 text-xs font-semibold text-surface/90"
-              >
-                <span className={`grid size-12 place-items-center rounded-full border transition-colors ${torch ? 'border-warning bg-warning text-text' : 'border-surface/25 bg-surface/10 text-surface'}`}>
-                  <Flashlight size={20} aria-hidden="true" />
-                </span>
-                <span>{t('qr.torch')}</span>
-              </button>
+              {/* 3 circular icon buttons */}
+              <div className="mt-5 flex items-center justify-center gap-7">
+                <button
+                  type="button"
+                  onClick={() => void toggleTorch()}
+                  aria-pressed={torch}
+                  className="flex flex-col items-center gap-1.5 text-xs font-semibold text-muted"
+                >
+                  <span className={`grid size-12 place-items-center rounded-full border transition-colors ${torch ? 'border-brand-secondary bg-brand-secondary text-surface shadow-sm' : 'border-border bg-background text-text hover:bg-surface'}`}>
+                    <Flashlight size={20} aria-hidden="true" />
+                  </span>
+                  <span>{t('qr.torch')}</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => galleryRef.current?.click()}
-                className="flex flex-col items-center gap-1.5 text-xs font-semibold text-surface/90"
-              >
-                <span className="grid size-12 place-items-center rounded-full border border-surface/25 bg-surface/10 text-surface">
-                  <ImageIcon size={20} aria-hidden="true" />
-                </span>
-                <span>{t('qr.gallery')}</span>
-              </button>
-              <input ref={galleryRef} type="file" accept="image/*" onChange={handleGalleryPick} className="sr-only" aria-hidden="true" />
+                <button
+                  type="button"
+                  onClick={() => galleryRef.current?.click()}
+                  className="flex flex-col items-center gap-1.5 text-xs font-semibold text-muted"
+                >
+                  <span className="grid size-12 place-items-center rounded-full border border-border bg-background text-text transition-colors hover:bg-surface">
+                    <ImageIcon size={20} aria-hidden="true" />
+                  </span>
+                  <span>{t('qr.gallery')}</span>
+                </button>
+                <input ref={galleryRef} type="file" accept="image/*" onChange={handleGalleryPick} className="sr-only" aria-hidden="true" />
 
-              <button
-                type="button"
-                onClick={() => setFacing(prev => prev === 'environment' ? 'user' : 'environment')}
-                className="flex flex-col items-center gap-1.5 text-xs font-semibold text-surface/90"
-              >
-                <span className="grid size-12 place-items-center rounded-full border border-surface/25 bg-surface/10 text-surface">
-                  <RefreshCw size={20} aria-hidden="true" />
-                </span>
-                <span>{t('qr.flip')}</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setFacing(prev => prev === 'environment' ? 'user' : 'environment')}
+                  className="flex flex-col items-center gap-1.5 text-xs font-semibold text-muted"
+                >
+                  <span className="grid size-12 place-items-center rounded-full border border-border bg-background text-text transition-colors hover:bg-surface">
+                    <RefreshCw size={20} aria-hidden="true" />
+                  </span>
+                  <span>{t('qr.flip')}</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -352,9 +360,9 @@ export function QrScreen() {
                   value={manualValue}
                   onChange={event => setManualValue(event.target.value)}
                   placeholder={t('qr.manualPlaceholder')}
-                  className="min-h-12 min-w-0 flex-1 rounded-2xl border border-surface/25 bg-surface/10 px-4 text-sm font-bold text-surface placeholder:text-surface/55 focus:border-warning focus:outline-none"
+                  className="min-h-12 min-w-0 flex-1 rounded-2xl border border-border bg-surface px-4 text-sm font-bold text-text placeholder:text-muted focus:border-brand-secondary focus:outline-none"
                 />
-                <button type="submit" className="min-h-12 shrink-0 rounded-2xl bg-brand-primary px-5 text-sm font-bold text-surface">
+                <button type="submit" className="min-h-12 shrink-0 rounded-2xl bg-brand-primary px-5 text-sm font-bold text-surface hover:bg-brand-primary-dark">
                   {t('qr.use')}
                 </button>
               </form>
@@ -362,7 +370,7 @@ export function QrScreen() {
               <button
                 type="button"
                 onClick={() => setShowManual(true)}
-                className="min-h-12 w-full rounded-2xl border border-surface/25 bg-surface/15 text-sm font-bold text-surface hover:bg-surface/20"
+                className="min-h-12 w-full rounded-2xl border border-border bg-surface text-sm font-bold text-text shadow-sm transition-colors hover:bg-background"
               >
                 {t('qr.enterManual')}
               </button>
@@ -370,7 +378,7 @@ export function QrScreen() {
             <button
               type="button"
               onClick={() => applyCode('ASHA25')}
-              className="block w-full py-1 text-center text-sm font-bold text-warning hover:underline"
+              className="block w-full py-1 text-center text-sm font-bold text-brand-secondary hover:underline"
             >
               {t('qr.trySample')}
             </button>
