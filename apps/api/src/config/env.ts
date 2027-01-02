@@ -29,7 +29,7 @@ const schema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
-  JWT_EXPIRES_IN: duration.default('1h'),
+  JWT_EXPIRES_IN: duration.default('30d'),
   PIN_PEPPER: z.string().min(16, 'PIN_PEPPER must be at least 16 characters').optional(),
   PIN_RESET_PAYOUT_HOLD_HOURS: z.coerce.number().int().min(0).max(168).default(24),
   CORS_ORIGINS: origins.default(''),

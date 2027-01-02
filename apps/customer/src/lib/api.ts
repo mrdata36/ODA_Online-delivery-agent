@@ -94,8 +94,29 @@ export class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly code?: string) { super(message); }
 }
 
-export function getToken() { return sessionStorage.getItem(tokenKey); }
-export function clearAuth() { sessionStorage.removeItem(tokenKey); }
+export function getToken() {
+  try {
+    const stored = localStorage.getItem(tokenKey);
+    if (stored) return stored;
+    const legacy = sessionStorage.getItem(tokenKey);
+    if (legacy) {
+      localStorage.setItem(tokenKey, legacy);
+      sessionStorage.removeItem(tokenKey);
+      return legacy;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+export function clearAuth() {
+  try { localStorage.removeItem(tokenKey); } catch { /* ignore */ }
+  try { sessionStorage.removeItem(tokenKey); } catch { /* ignore */ }
+}
+function persistToken(accessToken: string) {
+  try { localStorage.setItem(tokenKey, accessToken); } catch { /* ignore */ }
+  try { sessionStorage.removeItem(tokenKey); } catch { /* ignore */ }
+}
 
 const authErrors: Record<string, string> = {
   INVALID_CREDENTIALS: 'Taarifa za kuingia si sahihi.',
@@ -157,7 +178,7 @@ function request<T>(path: string, options: { method?: 'GET' | 'POST' | 'PATCH'; 
 
 async function saveAuth<T extends AuthData>(result: Promise<T>): Promise<T> {
   const data = await result;
-  sessionStorage.setItem(tokenKey, data.accessToken);
+  persistToken(data.accessToken);
   return data;
 }
 
@@ -255,7 +276,7 @@ export const api = {
       '/api/auth/pin/reset/confirm',
       { method: 'POST', body },
     );
-    if (data.accessToken) sessionStorage.setItem(tokenKey, data.accessToken);
+    if (data.accessToken) persistToken(data.accessToken);
     return data;
   },
   async uploadAvatar(blob: Blob): Promise<{ avatarUrl: string }> {

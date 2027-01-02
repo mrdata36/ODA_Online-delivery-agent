@@ -274,8 +274,29 @@ export class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly code?: string) { super(message); }
 }
 
-export function getToken() { return sessionStorage.getItem(tokenKey); }
-export function clearToken() { sessionStorage.removeItem(tokenKey); }
+export function getToken() {
+  try {
+    const stored = localStorage.getItem(tokenKey);
+    if (stored) return stored;
+    const legacy = sessionStorage.getItem(tokenKey);
+    if (legacy) {
+      localStorage.setItem(tokenKey, legacy);
+      sessionStorage.removeItem(tokenKey);
+      return legacy;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+export function clearToken() {
+  try { localStorage.removeItem(tokenKey); } catch { /* ignore */ }
+  try { sessionStorage.removeItem(tokenKey); } catch { /* ignore */ }
+}
+function persistToken(accessToken: string) {
+  try { localStorage.setItem(tokenKey, accessToken); } catch { /* ignore */ }
+  try { sessionStorage.removeItem(tokenKey); } catch { /* ignore */ }
+}
 
 async function request<T>(path: string, options: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown } = {}): Promise<T> {
   const { method = options.body !== undefined ? 'POST' : 'GET', body } = options;
@@ -307,13 +328,13 @@ export const api = {
   publicLandingStats: () => request<LandingStats>('/api/public/landing-stats'),
   async login(identifier: string, password: string) {
     const data = await request<{ user: User; accessToken: string }>('/api/auth/login', { method: 'POST', body: { identifier, password } });
-    sessionStorage.setItem(tokenKey, data.accessToken);
+    persistToken(data.accessToken);
     isRedirecting = false;
     return data.user;
   },
   async googleLogin(idToken: string) {
     const data = await request<{ user: User; accessToken: string }>('/api/auth/google', { method: 'POST', body: { idToken } });
-    sessionStorage.setItem(tokenKey, data.accessToken);
+    persistToken(data.accessToken);
     isRedirecting = false;
     return data.user;
   },
@@ -452,7 +473,7 @@ export const api = {
     request<{ expiresInSeconds: number; resendInSeconds: number; maskedPhone: string }>('/api/auth/pin/reset/request', { method: 'POST' }),
   async confirmPinReset(body: { otp: string; newPin: string }) {
     const data = await request<{ ok: boolean; hasPin: boolean; hasPayoutPin: boolean; payoutBlockedUntil?: string; accessToken?: string }>('/api/auth/pin/reset/confirm', { method: 'POST', body });
-    if (data.accessToken) sessionStorage.setItem(tokenKey, data.accessToken);
+    if (data.accessToken) persistToken(data.accessToken);
     return data;
   },
   verifySecret: (secret: string) =>
