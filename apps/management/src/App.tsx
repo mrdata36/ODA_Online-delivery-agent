@@ -1,7 +1,7 @@
 import {
   AlertTriangle, BarChart3, Bell, Bike, Calendar, ChefHat, ClipboardList,
   CreditCard, LayoutDashboard, Link2, LogOut, MapPin, Plus, Search, Settings,
-  UserCircle, Users, Utensils, Wallet,
+  UserCircle, UserPlus, Users, Utensils, Wallet,
 } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Capacitor } from '@capacitor/core';
@@ -513,9 +513,10 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => { setShowRequestForm(true); setLoginError(''); }}
-                className="min-h-11 w-full rounded-full border border-brand-primary/30 bg-tint text-xs font-bold text-brand-primary transition-colors hover:bg-brand-primary hover:text-surface"
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-brand-primary/30 bg-tint px-4 text-xs font-bold text-brand-primary transition-colors hover:bg-brand-primary hover:text-surface"
               >
-                {lang === 'en' ? 'Request Account (Vendor / Delivery / Agent)' : 'Omba Akaunti (Vendor / Delivery / Wakala)'}
+                <UserPlus size={16} aria-hidden="true" />
+                <span>{lang === 'en' ? 'Staff Request' : 'Ombi la Staff'}</span>
               </button>
             </>
           )}
